@@ -1067,6 +1067,23 @@ LinearLayout root, content;
         favorites.setOnClickListener(v -> showFavorites());
         content.addView(favorites);
 
+        android.content.SharedPreferences readingPrefs =
+                getSharedPreferences("noor_reading", MODE_PRIVATE);
+
+        String savedSurah =
+                readingPrefs.getString("last_surah", "");
+
+        if (java.util.Arrays.asList(surahs).contains(savedSurah)) {
+            Button resume = btn("▶ مواصلة القراءة");
+            resume.setOnClickListener(v ->
+                    showSurah(
+                            savedSurah,
+                            readingPrefs.getInt("last_page", 0)
+                    )
+            );
+            content.addView(resume);
+        }
+
         EditText search = new EditText(this);
         search.setHint("🔎 ابحث عن سورة...");
         search.setTextSize(17);
@@ -1166,6 +1183,10 @@ LinearLayout root, content;
     }
 
     void showSurah(String name) {
+        showSurah(name, 0);
+    }
+
+    void showSurah(String name, int startPage) {
         currentPage = "surah";
         base("");
 
@@ -1525,7 +1546,12 @@ LinearLayout root, content;
          * التنقل بين الصفحات بالسحب
          */
 
-        final int[] currentPageIndex = {0};
+        final int[] currentPageIndex = {
+                Math.max(0, Math.min(startPage, pages.size() - 1))
+        };
+
+        final android.content.SharedPreferences reading =
+                getSharedPreferences("noor_reading", MODE_PRIVATE);
 
         final float[] downX = {0};
 
@@ -1537,6 +1563,11 @@ LinearLayout root, content;
             public void run() {
 
                 int index = currentPageIndex[0];
+
+                reading.edit()
+                        .putString("last_surah", name)
+                        .putInt("last_page", index)
+                        .apply();
 
                 page.setText(
                         pages.get(index)
