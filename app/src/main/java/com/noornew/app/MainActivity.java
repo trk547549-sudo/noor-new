@@ -81,6 +81,77 @@ LinearLayout root, content;
         super.onCreate(b);
         isDarkMode = getSharedPreferences("noor_settings", MODE_PRIVATE).getBoolean("dark_mode", true);
         showHome();
+        checkForUpdates();
+    }
+
+    private void checkForUpdates() {
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+
+            try {
+                URL url = new URL(
+                    "https://raw.githubusercontent.com/trk547549-sudo/noor-new/master/version.json"
+                );
+
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+
+                if (connection.getResponseCode() != 200) {
+                    return;
+                }
+
+                BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), "UTF-8")
+                );
+
+                StringBuilder result = new StringBuilder();
+                String line;
+
+                while ((line = reader.readLine()) != null) {
+                    result.append(line);
+                }
+
+                reader.close();
+
+                JSONObject data = new JSONObject(result.toString());
+
+                int latestCode = data.getInt("versionCode");
+                String latestName = data.getString("versionName");
+                String notes = data.optString("releaseNotes", "");
+
+                android.content.pm.PackageInfo info =
+                    getPackageManager().getPackageInfo(getPackageName(), 0);
+
+                long installedCode;
+
+                if (Build.VERSION.SDK_INT >= 28) {
+                    installedCode = info.getLongVersionCode();
+                } else {
+                    installedCode = info.versionCode;
+                }
+
+                if (latestCode > installedCode) {
+                    new Handler(Looper.getMainLooper()).post(() -> {
+                        new AlertDialog.Builder(this)
+                            .setTitle("يتوفر تحديث جديد")
+                            .setMessage(
+                                "الإصدار الجديد: " + latestName +
+                                "\n" + notes
+                            )
+                            .setPositiveButton("حسناً", null)
+                            .show();
+                    });
+                }
+
+            } catch (Exception e) {
+                // إذا لم يتوفر الإنترنت، يستمر التطبيق بشكل طبيعي.
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        }).start();
     }
 
     TextView title(String t, int size) {
