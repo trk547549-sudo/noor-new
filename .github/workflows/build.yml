@@ -32,6 +32,38 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.NOOR_KEYSTORE_BASE64 }}
         run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import base64
+          import binascii
+
+          raw = os.environ.get("KEYSTORE_BASE64", "")
+          clean = re.sub(r'\s+', '', raw)
+
+          print("Secret length:", len(clean))
+          print("Invalid characters:", len(re.findall(r'[^A-Za-z0-9+/=]', clean)))
+          print("Length remainder:", len(clean) % 4)
+
+          if not clean:
+              raise SystemExit("ERROR: Secret is empty")
+
+          try:
+              data = base64.b64decode(clean, validate=True)
+          except (binascii.Error, ValueError):
+              raise SystemExit("ERROR: Secret is not valid Base64")
+
+          if not data:
+              raise SystemExit("ERROR: Decoded file is empty")
+
+          with open(os.environ["RUNNER_TEMP"] + "/noor-release.jks", "wb") as f:
+              f.write(data)
+
+          print("Signing key decoded successfully")
+          PY
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NOOR_KEYSTORE_BASE64 }}
+        run: |
           test -n "$KEYSTORE_BASE64"
           printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/noor-release.jks"
           test -s "$RUNNER_TEMP/noor-release.jks"
