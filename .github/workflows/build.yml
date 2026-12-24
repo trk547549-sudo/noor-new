@@ -30,37 +30,39 @@ jobs:
 
       - name: Restore signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.NOOR_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.NOOR_KEYSTORE_BASE65 }}
+          NOOR_STORE_PASSWORD: ${{ secrets.NOOR_STORE_PASSWORD }}
+          NOOR_KEY_ALIAS: ${{ secrets.NOOR_KEY_ALIAS }}
         run: |
-          python3 - <<'PY'
+          python3 - <<'PYTHON'
           import os
           import re
           import base64
           import binascii
 
           raw = os.environ.get("KEYSTORE_BASE64", "")
-          clean = re.sub(r'\s+', '', raw)
-
-          print("Secret length:", len(clean))
-          print("Invalid characters:", len(re.findall(r'[^A-Za-z0-9+/=]', clean)))
-          print("Length remainder:", len(clean) % 4)
+          clean = re.sub(r"\s+", "", raw)
 
           if not clean:
-              raise SystemExit("ERROR: Secret is empty")
+              raise SystemExit("ERROR: Signing key secret is empty")
 
           try:
               data = base64.b64decode(clean, validate=True)
           except (binascii.Error, ValueError):
-              raise SystemExit("ERROR: Secret is not valid Base64")
+              raise SystemExit("ERROR: Signing key secret is not valid Base64")
 
           if not data:
-              raise SystemExit("ERROR: Decoded file is empty")
+              raise SystemExit("ERROR: Signing key file is empty")
 
-          with open(os.environ["RUNNER_TEMP"] + "/noor-release.jks", "wb") as f:
+          path = os.path.join(os.environ["RUNNER_TEMP"], "noor-release.jks")
+          with open(path, "wb") as f:
               f.write(data)
 
-          print("Signing key decoded successfully")
-          PY
+          print("Signing key restored")
+          PYTHON
+
+          keytool -list -keystore "$RUNNER_TEMP/noor-release.jks" -alias "$NOOR_KEY_ALIAS" -storepass:env NOOR_STORE_PASSWORD > /dev/null
+          echo "Signing key verified successfully"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
