@@ -3,6 +3,7 @@ package com.noornew.app;
 import android.app.*;
 import android.os.*;
 import android.content.Intent;
+import android.net.Uri;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
@@ -119,6 +120,7 @@ LinearLayout root, content;
                 int latestCode = data.getInt("versionCode");
                 String latestName = data.getString("versionName");
                 String notes = data.optString("releaseNotes", "");
+                String apkUrl = data.getString("apkUrl");
 
                 android.content.pm.PackageInfo info =
                     getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -139,7 +141,22 @@ LinearLayout root, content;
                                 "الإصدار الجديد: " + latestName +
                                 "\n" + notes
                             )
-                            .setPositiveButton("حسناً", null)
+                            .setPositiveButton("تحديث الآن", (dialog, which) -> {
+                                try {
+                                    Intent intent = new Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse(apkUrl)
+                                    );
+                                    startActivity(intent);
+                                } catch (Exception e) {
+                                    Toast.makeText(
+                                        this,
+                                        "تعذر فتح رابط التحديث",
+                                        Toast.LENGTH_LONG
+                                    ).show();
+                                }
+                            })
+                            .setNegativeButton("لاحقاً", (dialog, which) -> dialog.dismiss())
                             .show();
                     });
                 }
