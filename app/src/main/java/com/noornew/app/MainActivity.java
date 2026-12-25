@@ -251,7 +251,76 @@ LinearLayout root, content;
         scroll.addView(content);
 
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        addBottomNavigation();
+
         setContentView(root);
+    }
+
+    int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    void addBottomNavigation() {
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(4, 5, 4, 5);
+        nav.setBackgroundColor(isDarkMode ? Color.rgb(13, 35, 29) : Color.WHITE);
+
+        addNavItem(nav, "🏠\nالرئيسية", "home", () -> showHome());
+        addNavItem(nav, "📖\nالقرآن", "quran", () -> showQuran());
+        addNavItem(nav, "🤲\nالعبادات", "worship", () -> showWorship());
+        addNavItem(nav, "📚\nالمكتبة", "library", () -> showLibrary());
+        addNavItem(nav, "☰\nالمزيد", "more", () -> showMore());
+
+        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(62)));
+    }
+
+    void addNavItem(LinearLayout nav, String label, String tab, Runnable action) {
+        TextView item = new TextView(this);
+        item.setText(label);
+        item.setGravity(Gravity.CENTER);
+        item.setTextSize(12);
+        item.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        item.setPadding(2, 4, 2, 4);
+
+        boolean active =
+            (tab.equals("home") && currentPage.equals("home")) ||
+            (tab.equals("quran") && (
+                currentPage.equals("quran") ||
+                currentPage.equals("surah") ||
+                currentPage.equals("favorites")
+            )) ||
+            (tab.equals("worship") && (
+                currentPage.equals("worship") ||
+                currentPage.equals("adhkar") ||
+                currentPage.equals("tasbeeh") ||
+                currentPage.equals("qibla") ||
+                currentPage.equals("prayer") ||
+                currentPage.equals("daily_dua") ||
+                currentPage.equals("dhikr_category")
+            )) ||
+            (tab.equals("library") && (
+                currentPage.equals("library") ||
+                currentPage.equals("hadith") ||
+                currentPage.equals("prophets") ||
+                currentPage.equals("islamic") ||
+                currentPage.equals("islamic_topic") ||
+                currentPage.equals("prophet_story") ||
+                currentPage.equals("names")
+            )) ||
+            (tab.equals("more") && (
+                currentPage.equals("more") ||
+                currentPage.equals("settings") ||
+                currentPage.equals("hijri") ||
+                currentPage.equals("search")
+            ));
+
+        item.setTextColor(active ? gold : (isDarkMode ? Color.LTGRAY : dark));
+        item.setOnClickListener(v -> action.run());
+
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
     }
 
     Button btn2(String main, String sub) {
@@ -318,8 +387,7 @@ LinearLayout root, content;
         );
         content.addView(welcome);
 
-        // رحلتك اليوم
-        section("✦ رحلتك اليوم ✦");
+        section("✦ الوصول السريع ✦");
 
         Button quran = btn2(
             "📖 القرآن الكريم",
@@ -351,113 +419,36 @@ LinearLayout root, content;
         });
 
         content.addView(prayer);
+    }
 
 
-        // الوصول السريع
-        section("✦ الوصول السريع ✦");
-
-        Button globalSearch = btn2(
-            "🔎 البحث العام",
-            "ابحث في محتوى نور الهدى"
+    void showAbout() {
+        TextView info = new TextView(this);
+        info.setText(
+            "نور الهدى\n\n" +
+            "منشئ التطبيق والمطور:\n" +
+            "علاء العمراني\n" +
+            "ala alamrany\n\n" +
+            "مساعد المطور:\n" +
+            "صابر العمراني\n\n" +
+            "📧 hamdalmrany833@gmail.com"
         );
-        globalSearch.setOnClickListener(v -> showGlobalSearch());
-        content.addView(globalSearch);
-
-        Button islamic = btn2(
-            "📚 إسلاميات",
-            "تعلم أمور دينك بطريقة سهلة"
+        info.setTextSize(18);
+        info.setGravity(Gravity.CENTER);
+        info.setPadding(40,20,40,20);
+        info.setAutoLinkMask(
+            android.text.util.Linkify.EMAIL_ADDRESSES
         );
-        islamic.setOnClickListener(v -> showIslamicTopics());
-
-        Button tasbeeh = btn2(
-            "📿 المسبحة",
-            "سبح - أذكار - عدد"
+        info.setLinksClickable(true);
+        info.setMovementMethod(
+            android.text.method.LinkMovementMethod.getInstance()
         );
-        tasbeeh.setOnClickListener(v -> showTasbeeh());
 
-        addRow(islamic, tasbeeh);
-
-        // خدمات نور الهدى
-        section("✦ خدمات نور الهدى ✦");
-
-        Button qib = btn2(
-            "🕋 القبلة",
-            "اعرف اتجاه القبلة"
-        );
-        qib.setOnClickListener(v -> showQibla());
-        content.addView(qib);
-
-        Button namesBtn = btn2(
-            "✨ أسماء الله الحسنى",
-            "تعرف على أسماء الله"
-        );
-        namesBtn.setOnClickListener(v -> showNames());
-
-        Button hadith = btn2(
-            "📜 الأحاديث النبوية",
-            "نور من السنة"
-        );
-        hadith.setOnClickListener(v -> showHadith());
-
-        addRow(namesBtn, hadith);
-
-        Button prophets = btn2(
-            "📚 قصص الأنبياء",
-            "عبر ودروس من حياتهم"
-        );
-        prophets.setOnClickListener(v -> showProphets());
-
-        Button hijri = btn2(
-            "📅 التاريخ الهجري",
-            "اعرف تاريخك الهجري"
-        );
-        hijri.setOnClickListener(v -> showHijriCalendar());
-
-        addRow(prophets, hijri);
-
-        // التطبيق
-        section("✦ التطبيق ✦");
-
-        Button settings = btn2(
-            "⚙️ الإعدادات",
-            "تحكم في تجربتك"
-        );
-        settings.setOnClickListener(v -> showSettings());
-
-        Button about = btn2(
-            "ℹ️ حول التطبيق",
-            "معلومات فريق تطوير نور الهدى"
-        );
-        about.setOnClickListener(v -> {
-            TextView info = new TextView(this);
-            info.setText(
-                "نور الهدى\n\n" +
-                "منشئ التطبيق والمطور:\n" +
-                "علاء العمراني\n" +
-                "ala alamrany\n\n" +
-                "مساعد المطور:\n" +
-                "صابر العمراني\n\n" +
-                "📧 hamdalmrany833@gmail.com"
-            );
-            info.setTextSize(18);
-            info.setGravity(Gravity.CENTER);
-            info.setPadding(40,20,40,20);
-            info.setAutoLinkMask(
-                android.text.util.Linkify.EMAIL_ADDRESSES
-            );
-            info.setLinksClickable(true);
-            info.setMovementMethod(
-                android.text.method.LinkMovementMethod.getInstance()
-            );
-
-            new AlertDialog.Builder(this)
-                .setTitle("🌙 نور الهدى")
-                .setView(info)
-                .setPositiveButton("حسنًا", null)
-                .show();
-        });
-
-        addRow(settings, about);
+        new AlertDialog.Builder(this)
+            .setTitle("🌙 نور الهدى")
+            .setView(info)
+            .setPositiveButton("حسنًا", null)
+            .show();
     }
 
     void markTodayProgress(String item) {
@@ -480,6 +471,50 @@ LinearLayout root, content;
 
         return getSharedPreferences("noor_daily_progress", MODE_PRIVATE)
             .getBoolean(today + "_" + item, false);
+    }
+
+
+    void showWorship() {
+        currentPage = "worship";
+        base("🤲 العبادات");
+
+        section("✦ عباداتك اليومية ✦");
+
+        Button adhkar = btn2(
+            "📿 الأذكار والأدعية",
+            "أذكار الصباح والمساء وغيرها"
+        );
+        adhkar.setOnClickListener(v -> showAdhkar());
+
+        Button dua = btn2(
+            "🤲 الدعاء اليومي",
+            "أدعية مختارة من القرآن والسنة"
+        );
+        dua.setOnClickListener(v -> showDailyDua());
+
+        addRow(adhkar, dua);
+
+        Button tasbeeh = btn2(
+            "📿 المسبحة الإلكترونية",
+            "سبّح واحفظ عدد تسبيحاتك"
+        );
+        tasbeeh.setOnClickListener(v -> showTasbeeh());
+
+        Button prayer = btn2(
+            "🕌 مواقيت الصلاة والأذان",
+            "تابع أوقات الصلاة والتنبيه"
+        );
+        prayer.setOnClickListener(v -> showPrayer());
+
+        addRow(tasbeeh, prayer);
+
+        Button qibla = btn2(
+            "🕋 اتجاه القبلة",
+            "اعرف اتجاه القبلة"
+        );
+        qibla.setOnClickListener(v -> showQibla());
+
+        content.addView(qibla);
     }
 
     void showIslamicTopics() {
@@ -894,6 +929,78 @@ LinearLayout root, content;
     }
 
 
+
+    void showLibrary() {
+        currentPage = "library";
+        base("📚 المكتبة");
+
+        section("✦ مكتبة نور الهدى ✦");
+
+        Button hadith = btn2(
+            "📜 الأحاديث النبوية",
+            "نور من السنة النبوية"
+        );
+        hadith.setOnClickListener(v -> showHadith());
+
+        Button prophets = btn2(
+            "📖 قصص الأنبياء",
+            "عبر ودروس من حياتهم"
+        );
+        prophets.setOnClickListener(v -> showProphets());
+
+        addRow(hadith, prophets);
+
+        Button islamic = btn2(
+            "🌙 إسلاميات",
+            "تعلم أمور دينك بطريقة سهلة"
+        );
+        islamic.setOnClickListener(v -> showIslamicTopics());
+
+        Button names = btn2(
+            "✨ أسماء الله الحسنى",
+            "تعرف على أسماء الله ومعانيها"
+        );
+        names.setOnClickListener(v -> showNames());
+
+        addRow(islamic, names);
+    }
+
+
+    void showMore() {
+        currentPage = "more";
+        base("☰ المزيد");
+
+        section("✦ المزيد من الخدمات ✦");
+
+        Button search = btn2(
+            "🔎 البحث العام",
+            "ابحث في محتوى نور الهدى"
+        );
+        search.setOnClickListener(v -> showGlobalSearch());
+
+        Button hijri = btn2(
+            "📅 التقويم الهجري",
+            "اعرف التاريخ الهجري"
+        );
+        hijri.setOnClickListener(v -> showHijriCalendar());
+
+        addRow(search, hijri);
+
+        Button settings = btn2(
+            "⚙️ الإعدادات",
+            "تحكم في تجربتك"
+        );
+        settings.setOnClickListener(v -> showSettings());
+
+        Button about = btn2(
+            "ℹ️ حول التطبيق",
+            "تعرف على نور الهدى"
+        );
+        about.setOnClickListener(v -> showAbout());
+
+        addRow(settings, about);
+    }
+
     void showSettings() {
         currentPage = "settings";
         base("⚙️ الإعدادات");
@@ -979,28 +1086,63 @@ LinearLayout root, content;
         content.addView(t);
     }
 
+
     @Override
     public void onBackPressed() {
 
-        // داخل موضوع إسلامي: العودة إلى قائمة إسلاميات
+        // الصفحات الفرعية
         if ("islamic_topic".equals(currentPage)) {
             showIslamicTopics();
             return;
         }
 
-        // داخل السورة: العودة إلى قائمة القرآن
-        if ("surah".equals(currentPage)) {
+        if ("prophet_story".equals(currentPage)) {
+            showProphets();
+            return;
+        }
+
+        if ("dhikr_category".equals(currentPage)) {
+            showAdhkar();
+            return;
+        }
+
+        if ("surah".equals(currentPage) ||
+            "favorites".equals(currentPage)) {
             showQuran();
             return;
         }
 
-        // داخل القرآن: العودة إلى الرئيسية
+        // الرجوع إلى التبويب المناسب
+        if ("adhkar".equals(currentPage) ||
+            "daily_dua".equals(currentPage) ||
+            "tasbeeh".equals(currentPage) ||
+            "qibla".equals(currentPage) ||
+            "prayer".equals(currentPage)) {
+            showWorship();
+            return;
+        }
+
+        if ("hadith".equals(currentPage) ||
+            "prophets".equals(currentPage) ||
+            "islamic".equals(currentPage) ||
+            "names".equals(currentPage)) {
+            showLibrary();
+            return;
+        }
+
+        if ("settings".equals(currentPage) ||
+            "hijri".equals(currentPage) ||
+            "search".equals(currentPage)) {
+            showMore();
+            return;
+        }
+
         if ("quran".equals(currentPage)) {
             showHome();
             return;
         }
 
-        // أي صفحة داخلية أخرى: العودة إلى الرئيسية
+        // من أي تبويب رئيسي إلى الرئيسية
         if (!"home".equals(currentPage)) {
             showHome();
             return;

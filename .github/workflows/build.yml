@@ -12,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -26,7 +25,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Restore signing key
         env:
@@ -61,15 +63,13 @@ jobs:
           print("Signing key restored")
           PYTHON
 
-          keytool -list -keystore "$RUNNER_TEMP/noor-release.jks" -alias "$NOOR_KEY_ALIAS" -storepass:env NOOR_STORE_PASSWORD > /dev/null
-          echo "Signing key verified successfully"
-
+          keytool -list -keystore "$RUNNER_TEMP/noor-release.jks" -alias "$NOOR_KEY_ALIAS" -storepass:env NOOR_STORE_PASSWORD
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug and Release
+      - name: Build APKs
         env:
           NOOR_KEYSTORE_PATH: ${{ runner.temp }}/noor-release.jks
           NOOR_STORE_PASSWORD: ${{ secrets.NOOR_STORE_PASSWORD }}
