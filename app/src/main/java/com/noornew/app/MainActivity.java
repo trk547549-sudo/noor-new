@@ -387,6 +387,13 @@ LinearLayout root, content;
         );
         content.addView(welcome);
 
+        Button assistant = btn2(
+            "🤖 رفيق نور الهدى الذكي",
+            "اسأل عن القرآن والحديث والعبادات"
+        );
+        assistant.setOnClickListener(v -> showAssistant());
+        content.addView(assistant);
+
         section("✦ الوصول السريع ✦");
 
         Button quran = btn2(
@@ -421,6 +428,74 @@ LinearLayout root, content;
         content.addView(prayer);
     }
 
+
+    void showAssistant() {
+        currentPage = "assistant";
+        base("🤖 رفيق نور الهدى");
+
+        TextView intro = title(
+            "مرحباً بك في رفيق نور الهدى\n\n" +
+            "اكتب سؤالك عن القرآن الكريم والحديث " +
+            "والعبادات والمعلومات الإسلامية.",
+            18
+        );
+        intro.setTextColor(isDarkMode ? Color.WHITE : dark);
+        intro.setPadding(18, 20, 18, 20);
+        intro.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(13,82,58) : Color.WHITE,
+            gold, 20
+        ));
+        content.addView(intro);
+
+        TextView conversation = title(
+            "ستظهر المحادثة هنا.",
+            16
+        );
+        conversation.setTextColor(isDarkMode ? Color.WHITE : dark);
+        conversation.setPadding(16, 18, 16, 18);
+        conversation.setMinHeight(dp(130));
+        conversation.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 16
+        ));
+        content.addView(conversation);
+
+        EditText question = new EditText(this);
+        question.setHint("اكتب سؤالك هنا...");
+        question.setTextSize(16);
+        question.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        question.setMinHeight(dp(55));
+        question.setPadding(14, 10, 14, 10);
+        content.addView(question);
+
+        Button send = btn2("إرسال السؤال", "إضافة سؤالك إلى المحادثة");
+        send.setEnabled(true);
+
+        send.setOnClickListener(v -> {
+            String text = question.getText().toString().trim();
+
+            if (text.isEmpty()) {
+                Toast.makeText(this, "اكتب سؤالك أولاً", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            conversation.append("\n\nأنت:\n" + text);
+            conversation.append(
+                "\n\nسيتم إرسال السؤال عند ربط خدمة الذكاء الاصطناعي."
+            );
+            question.setText("");
+        });
+
+        content.addView(send);
+
+        TextView notice = title(
+            "تنبيه: المساعد أداة مساعدة، وليس بديلاً عن أهل العلم.",
+            14
+        );
+        notice.setTextColor(isDarkMode ? Color.LTGRAY : dark);
+        notice.setPadding(10, 18, 10, 10);
+        content.addView(notice);
+    }
 
     void showAbout() {
         TextView info = new TextView(this);
