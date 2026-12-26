@@ -308,7 +308,10 @@ LinearLayout root, content;
                 currentPage.equals("islamic") ||
                 currentPage.equals("islamic_topic") ||
                 currentPage.equals("prophet_story") ||
-                currentPage.equals("names")
+                currentPage.equals("names") ||
+                currentPage.equals("books") ||
+                currentPage.equals("book_chapters") ||
+                currentPage.equals("book_reader")
             )) ||
             (tab.equals("more") && (
                 currentPage.equals("more") ||
@@ -1038,6 +1041,360 @@ LinearLayout root, content;
         names.setOnClickListener(v -> showNames());
 
         addRow(islamic, names);
+
+        Button books = btn2(
+            "📚 الكتب الإسلامية",
+            "تصفح الكتب واقرأ فصولها دون إنترنت"
+        );
+        books.setOnClickListener(v -> showBooks());
+        content.addView(books);
+    }
+
+    JSONArray loadIslamicBooks() {
+        try {
+            java.io.InputStream input =
+                getAssets().open("islamic_books.json");
+
+            java.io.BufferedReader reader =
+                new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                        input,
+                        java.nio.charset.StandardCharsets.UTF_8
+                    )
+                );
+
+            StringBuilder json = new StringBuilder();
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                json.append(line);
+            }
+
+            reader.close();
+            input.close();
+
+            return new JSONArray(json.toString());
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new JSONArray();
+        }
+    }
+
+    void showBooks() {
+        currentPage = "books";
+        base("📚 مكتبة الكتب");
+
+        TextView intro = title(
+            "✦ مكتبة المعرفة الإسلامية ✦",
+            21
+        );
+        intro.setTextColor(gold);
+        content.addView(intro);
+
+        TextView description = title(
+            "اختر كتاباً، ثم تصفح فصوله واقرأ براحتك",
+            15
+        );
+        description.setTextColor(
+            isDarkMode ? Color.LTGRAY : dark
+        );
+        content.addView(description);
+
+        JSONArray books = loadIslamicBooks();
+
+        if (books.length() == 0) {
+            TextView error = title(
+                "تعذر تحميل الكتب",
+                18
+            );
+            error.setTextColor(Color.RED);
+            content.addView(error);
+            return;
+        }
+
+        int[] coverColors = {
+            Color.rgb(13, 82, 58),
+            Color.rgb(35, 65, 82),
+            Color.rgb(91, 55, 37),
+            Color.rgb(66, 57, 89),
+            Color.rgb(35, 83, 76)
+        };
+
+        for (int i = 0; i < books.length(); i++) {
+            try {
+                JSONObject book = books.getJSONObject(i);
+
+                String bookTitle = book.optString("title", "كتاب");
+                String subtitle = book.optString("subtitle", "");
+                String iconText = book.optString("icon", "📚");
+
+                JSONArray chapters = book.optJSONArray("chapters");
+                int chapterCount =
+                    chapters == null ? 0 : chapters.length();
+
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                card.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+                card.setBackground(
+                    cardBackground(
+                        isDarkMode
+                            ? Color.rgb(27, 42, 35)
+                            : Color.WHITE,
+                        gold,
+                        20
+                    )
+                );
+
+                LinearLayout cover = new LinearLayout(this);
+                cover.setOrientation(LinearLayout.VERTICAL);
+                cover.setGravity(Gravity.CENTER);
+                cover.setPadding(dp(8), dp(10), dp(8), dp(10));
+
+                GradientDrawable coverBackground =
+                    new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[]{
+                            coverColors[i % coverColors.length],
+                            Color.rgb(12, 38, 30)
+                        }
+                    );
+
+                coverBackground.setCornerRadius(dp(15));
+                coverBackground.setStroke(dp(2), gold);
+                cover.setBackground(coverBackground);
+
+                TextView icon = new TextView(this);
+                icon.setText(iconText);
+                icon.setTextSize(31);
+                icon.setGravity(Gravity.CENTER);
+                cover.addView(icon);
+
+                TextView coverName = new TextView(this);
+                coverName.setText(bookTitle);
+                coverName.setTextColor(Color.WHITE);
+                coverName.setTextSize(13);
+                coverName.setGravity(Gravity.CENTER);
+                coverName.setTypeface(
+                    Typeface.DEFAULT,
+                    Typeface.BOLD
+                );
+                cover.addView(coverName);
+
+                cover.setLayoutParams(
+                    new LinearLayout.LayoutParams(
+                        dp(112),
+                        dp(145)
+                    )
+                );
+
+                LinearLayout details = new LinearLayout(this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.setGravity(Gravity.CENTER_VERTICAL);
+
+                TextView name = new TextView(this);
+                name.setText(bookTitle);
+                name.setTextColor(gold);
+                name.setTextSize(18);
+                name.setTypeface(
+                    Typeface.DEFAULT,
+                    Typeface.BOLD
+                );
+
+                TextView sub = new TextView(this);
+                sub.setText(subtitle);
+                sub.setTextColor(
+                    isDarkMode ? Color.LTGRAY : dark
+                );
+                sub.setTextSize(14);
+                sub.setPadding(0, dp(8), 0, dp(8));
+
+                TextView count = new TextView(this);
+                count.setText(
+                    "📖 " + chapterCount + " فصول"
+                );
+                count.setTextColor(
+                    isDarkMode ? Color.WHITE : dark
+                );
+                count.setTextSize(13);
+
+                details.addView(name);
+                details.addView(sub);
+                details.addView(count);
+
+                LinearLayout.LayoutParams detailsParams =
+                    new LinearLayout.LayoutParams(0, -2, 1);
+
+                detailsParams.setMargins(
+                    dp(12), 0, 0, 0
+                );
+
+                card.addView(cover);
+                card.addView(details, detailsParams);
+
+                LinearLayout.LayoutParams cardParams =
+                    new LinearLayout.LayoutParams(-1, -2);
+
+                cardParams.setMargins(
+                    dp(5), dp(8), dp(5), dp(8)
+                );
+
+                card.setOnClickListener(
+                    v -> showBookChapters(book)
+                );
+
+                content.addView(card, cardParams);
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    void showBookChapters(JSONObject book) {
+        currentPage = "book_chapters";
+
+        String bookTitle = book.optString("title", "الكتاب");
+        base(bookTitle);
+
+        Button back = btn2(
+            "↩ العودة للمكتبة",
+            "الرجوع إلى جميع الكتب"
+        );
+        back.setOnClickListener(v -> showBooks());
+        content.addView(back);
+
+        section("✦ فهرس الكتاب ✦");
+
+        JSONArray chapters = book.optJSONArray("chapters");
+
+        if (chapters == null || chapters.length() == 0) {
+            TextView empty = title("لا توجد فصول لهذا الكتاب", 17);
+            content.addView(empty);
+            return;
+        }
+
+        for (int i = 0; i < chapters.length(); i++) {
+            try {
+                JSONObject chapter = chapters.getJSONObject(i);
+
+                String chapterTitle =
+                    chapter.optString("title", "فصل");
+
+                String chapterContent =
+                    chapter.optString("content", "");
+
+                TextView item = new TextView(this);
+
+                item.setText(
+                    "📖  الفصل " + (i + 1) +
+                    "\n\n" + chapterTitle +
+                    "\n\nاضغط لبدء القراءة"
+                );
+
+                item.setTextColor(
+                    isDarkMode ? Color.WHITE : dark
+                );
+                item.setTextSize(17);
+                item.setGravity(Gravity.RIGHT);
+                item.setPadding(
+                    dp(20), dp(18), dp(20), dp(18)
+                );
+
+                item.setBackground(
+                    cardBackground(
+                        isDarkMode
+                            ? Color.rgb(27, 42, 35)
+                            : Color.WHITE,
+                        gold,
+                        18
+                    )
+                );
+
+                LinearLayout.LayoutParams lp =
+                    new LinearLayout.LayoutParams(-1, -2);
+
+                lp.setMargins(
+                    dp(5), dp(7), dp(5), dp(7)
+                );
+
+                item.setOnClickListener(
+                    v -> showBookReader(
+                        book,
+                        chapterTitle,
+                        chapterContent
+                    )
+                );
+
+                content.addView(item, lp);
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    void showBookReader(
+        JSONObject book,
+        String chapterTitle,
+        String chapterContent
+    ) {
+        currentPage = "book_reader";
+        base(chapterTitle);
+
+        Button back = btn2(
+            "↩ فهرس الكتاب",
+            "العودة إلى قائمة الفصول"
+        );
+
+        back.setOnClickListener(
+            v -> showBookChapters(book)
+        );
+
+        content.addView(back);
+
+        TextView bookName = title(
+            book.optString("title", "الكتاب"),
+            17
+        );
+        bookName.setTextColor(gold);
+        content.addView(bookName);
+
+        TextView reading = new TextView(this);
+        reading.setText(chapterContent);
+        reading.setTextColor(
+            isDarkMode ? Color.WHITE : Color.rgb(35, 45, 40)
+        );
+        reading.setTextSize(20);
+        reading.setGravity(Gravity.RIGHT);
+        reading.setTextDirection(View.TEXT_DIRECTION_RTL);
+        reading.setLineSpacing(dp(9), 1.1f);
+        reading.setTextIsSelectable(true);
+        reading.setPadding(
+            dp(20), dp(25), dp(20), dp(25)
+        );
+
+        reading.setBackground(
+            cardBackground(
+                isDarkMode
+                    ? Color.rgb(27, 42, 35)
+                    : Color.WHITE,
+                gold,
+                20
+            )
+        );
+
+        LinearLayout.LayoutParams readingParams =
+            new LinearLayout.LayoutParams(-1, -2);
+
+        readingParams.setMargins(
+            dp(5), dp(10), dp(5), dp(15)
+        );
+
+        content.addView(reading, readingParams);
     }
 
 
