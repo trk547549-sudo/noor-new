@@ -1152,7 +1152,7 @@ LinearLayout root, content;
         description.setTextColor(isDarkMode ? Color.WHITE : dark);
         content.addView(description);
 
-        content.addView(section("📚 اختر التصنيف"));
+        section("📚 اختر التصنيف");
 
         String[][] categories = {
             {"all", "🌟 جميع التصنيفات"},
@@ -1177,7 +1177,7 @@ LinearLayout root, content;
             content.addView(b);
         }
 
-        content.addView(section("🎯 مستوى الصعوبة"));
+        section("🎯 مستوى الصعوبة");
 
         String[][] levels = {
             {"all", "جميع المستويات"},
@@ -1244,7 +1244,7 @@ LinearLayout root, content;
             new java.util.HashSet<String>()
         );
 
-        content.addView(section("🏅 الشارات التي حصلت عليها"));
+        section("🏅 الشارات التي حصلت عليها");
 
         StringBuilder badgeText = new StringBuilder();
 
@@ -1561,7 +1561,7 @@ LinearLayout root, content;
                 explanation.setTextColor(isDarkMode ? Color.LTGRAY : dark);
                 explanation.setPadding(12, 8, 12, 18);
                 content.addView(explanation);
-                content.addView(section("ــــــــــــــــــــــــــــ"));
+                section("ــــــــــــــــــــــــــــ");
             }
         }
 
