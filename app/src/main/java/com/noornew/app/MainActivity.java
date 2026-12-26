@@ -42,6 +42,19 @@ LinearLayout root, content;
     private float[] qiblaRotationMatrix = new float[9];
     private float[] qiblaOrientation = new float[3];
 
+    // بيانات المسابقة الإسلامية
+    JSONArray quizQuestions;
+    ArrayList<JSONObject> quizRound = new ArrayList<>();
+    ArrayList<JSONObject> quizWrong = new ArrayList<>();
+    int quizIndex = 0;
+    int quizScore = 0;
+    int quizCorrect = 0;
+    boolean quizAnswered = false;
+    boolean quizResultSaved = false;
+    String quizCategory = "all";
+    String quizDifficulty = "all";
+
+
     String[] surahs = {
         "الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف",
         "الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر",
@@ -81,6 +94,7 @@ LinearLayout root, content;
     public void onCreate(Bundle b) {
         super.onCreate(b);
         isDarkMode = getSharedPreferences("noor_settings", MODE_PRIVATE).getBoolean("dark_mode", true);
+        quizQuestions = loadQuizQuestions();
         showHome();
         checkForUpdates();
     }
@@ -429,6 +443,13 @@ LinearLayout root, content;
         });
 
         content.addView(prayer);
+
+        Button quiz = btn2(
+            "🏆 اختبر معلوماتك الإسلامية",
+            "مسابقة تفاعلية • 88 سؤالاً • اختبر معلوماتك"
+        );
+        quiz.setOnClickListener(v -> showQuizMenu());
+        content.addView(quiz);
     }
 
 
@@ -1081,6 +1102,474 @@ LinearLayout root, content;
         }
     }
 
+
+    JSONArray loadQuizQuestions() {
+        try {
+            InputStream input = getAssets().open("quiz_questions.json");
+            BufferedReader reader = new BufferedReader(
+                new InputStreamReader(input, "UTF-8")
+            );
+
+            StringBuilder json = new StringBuilder();
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                json.append(line);
+            }
+
+            reader.close();
+            input.close();
+
+            return new JSONArray(json.toString());
+        } catch (Exception e) {
+            e.printStackTrace();
+            Toast.makeText(
+                this,
+                "تعذر تحميل أسئلة المسابقة",
+                Toast.LENGTH_LONG
+            ).show();
+            return new JSONArray();
+        }
+    }
+
+
+    void showQuizMenu() {
+        currentPage = "quiz_menu";
+        base("🏆 المسابقة الإسلامية");
+
+        TextView intro = title(
+            "اختبر معلوماتك الإسلامية",
+            22
+        );
+        intro.setTextColor(gold);
+        intro.setPadding(10, 16, 10, 12);
+        content.addView(intro);
+
+        TextView description = title(
+            "اختر المجال والمستوى، ثم ابدأ التحدي!",
+            16
+        );
+        description.setTextColor(isDarkMode ? Color.WHITE : dark);
+        content.addView(description);
+
+        content.addView(section("📚 اختر التصنيف"));
+
+        String[][] categories = {
+            {"all", "🌟 جميع التصنيفات"},
+            {"quran", "📖 القرآن الكريم"},
+            {"seerah", "🌙 السيرة النبوية"},
+            {"prophets", "🕌 الأنبياء"},
+            {"aqidah", "🤲 العقيدة"},
+            {"fiqh", "⚖️ الفقه"},
+            {"hadith", "📜 الحديث"},
+            {"akhlaq", "💚 الأخلاق"}
+        };
+
+        for (String[] item : categories) {
+            Button b = btn2(
+                item[1],
+                quizCategory.equals(item[0]) ? "✓ التصنيف المحدد" : "اضغط للاختيار"
+            );
+            b.setOnClickListener(v -> {
+                quizCategory = item[0];
+                showQuizMenu();
+            });
+            content.addView(b);
+        }
+
+        content.addView(section("🎯 مستوى الصعوبة"));
+
+        String[][] levels = {
+            {"all", "جميع المستويات"},
+            {"easy", "🟢 سهل"},
+            {"medium", "🟡 متوسط"},
+            {"hard", "🔴 صعب"}
+        };
+
+        for (String[] level : levels) {
+            Button b = btn2(
+                level[1],
+                quizDifficulty.equals(level[0]) ? "✓ المستوى المحدد" : "اضغط للاختيار"
+            );
+            b.setOnClickListener(v -> {
+                quizDifficulty = level[0];
+                showQuizMenu();
+            });
+            content.addView(b);
+        }
+
+        Button start = btn2(
+            "🚀 ابدأ المسابقة",
+            "استعد للإجابة عن الأسئلة"
+        );
+        start.setOnClickListener(v -> startQuiz());
+        content.addView(start);
+
+        Button stats = btn2(
+            "📊 إحصائياتي",
+            "شاهد نقاطك وجولاتك وإنجازاتك"
+        );
+        stats.setOnClickListener(v -> showQuizStats());
+        content.addView(stats);
+    }
+
+
+    void showQuizStats() {
+        currentPage = "quiz_stats";
+        base("📊 إحصائيات المسابقة");
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences("noor_quiz", MODE_PRIVATE);
+
+        int best = prefs.getInt("best_score", 0);
+        int rounds = prefs.getInt("rounds", 0);
+        int points = prefs.getInt("total_points", 0);
+
+        TextView summary = title(
+            "⭐ إجمالي النقاط: " + points
+                + "\\n🏆 أفضل نتيجة: " + best
+                + "\\n🎮 الجولات المكتملة: " + rounds,
+            19
+        );
+        summary.setTextColor(gold);
+        summary.setPadding(12, 24, 12, 24);
+        summary.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 18
+        ));
+        content.addView(summary);
+
+        java.util.Set<String> badges = prefs.getStringSet(
+            "badges",
+            new java.util.HashSet<String>()
+        );
+
+        content.addView(section("🏅 الشارات التي حصلت عليها"));
+
+        StringBuilder badgeText = new StringBuilder();
+
+        if (badges.contains("first"))
+            badgeText.append("🥉 أول جولة\n");
+        if (badges.contains("learner"))
+            badgeText.append("🥈 متعلم\n");
+        if (badges.contains("perfect"))
+            badgeText.append("🥇 علامة كاملة\n");
+        if (badges.contains("persistent"))
+            badgeText.append("🔥 مثابر\n");
+
+        if (badgeText.length() == 0)
+            badgeText.append("لم تحصل على شارات بعد. ابدأ أول جولة!");
+
+        TextView badgeView = title(badgeText.toString(), 17);
+        badgeView.setTextColor(isDarkMode ? Color.WHITE : dark);
+        badgeView.setPadding(12, 18, 12, 18);
+        content.addView(badgeView);
+
+        Button back = btn2("↩️ العودة", "الرجوع إلى قائمة المسابقة");
+        back.setOnClickListener(v -> showQuizMenu());
+        content.addView(back);
+    }
+
+
+    void startQuiz() {
+        if (quizQuestions == null || quizQuestions.length() == 0) {
+            Toast.makeText(this, "لا توجد أسئلة متاحة حالياً", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        quizRound.clear();
+        quizWrong.clear();
+        quizIndex = 0;
+        quizScore = 0;
+        quizCorrect = 0;
+        quizAnswered = false;
+        quizResultSaved = false;
+
+        for (int i = 0; i < quizQuestions.length(); i++) {
+            JSONObject q = quizQuestions.optJSONObject(i);
+            if (q == null) continue;
+
+            boolean categoryMatch =
+                quizCategory.equals("all") ||
+                quizCategory.equals(q.optString("category"));
+
+            boolean difficultyMatch =
+                quizDifficulty.equals("all") ||
+                quizDifficulty.equals(q.optString("difficulty"));
+
+            if (categoryMatch && difficultyMatch) {
+                quizRound.add(q);
+            }
+        }
+
+        if (quizRound.isEmpty()) {
+            Toast.makeText(this, "لا توجد أسئلة لهذا الاختيار", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Collections.shuffle(quizRound);
+
+        if (quizRound.size() > 10) {
+            quizRound = new ArrayList<>(quizRound.subList(0, 10));
+        }
+
+        showQuizQuestion();
+    }
+
+    void showQuizQuestion() {
+        if (quizIndex >= quizRound.size()) {
+            showQuizResult();
+            return;
+        }
+
+        quizAnswered = false;
+        currentPage = "quiz_play";
+        base("🏆 المسابقة الإسلامية");
+
+        JSONObject q = quizRound.get(quizIndex);
+
+        TextView progress = title(
+            "السؤال " + (quizIndex + 1) + " من " + quizRound.size()
+                + "     •     ⭐ " + quizScore + " نقطة",
+            17
+        );
+        progress.setTextColor(gold);
+        content.addView(progress);
+
+        TextView question = title(q.optString("question"), 21);
+        question.setTextColor(isDarkMode ? Color.WHITE : dark);
+        question.setPadding(12, 24, 12, 24);
+        question.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 18
+        ));
+        content.addView(question);
+
+        JSONArray options = q.optJSONArray("options");
+        if (options == null || options.length() != 4) {
+            Toast.makeText(this, "هناك خطأ في خيارات هذا السؤال", Toast.LENGTH_LONG).show();
+            quizIndex++;
+            showQuizQuestion();
+            return;
+        }
+
+        TextView feedback = title("", 16);
+        feedback.setTextColor(isDarkMode ? Color.WHITE : dark);
+
+        Button[] choices = new Button[4];
+
+        for (int i = 0; i < 4; i++) {
+            final int selected = i;
+            choices[i] = btn2(
+                options.optString(i),
+                "اختر هذه الإجابة"
+            );
+
+            choices[i].setOnClickListener(v -> {
+                if (quizAnswered) return;
+                quizAnswered = true;
+
+                int correctAnswer = q.optInt("answer", -1);
+                boolean correct = selected == correctAnswer;
+
+                if (correct) {
+                    quizCorrect++;
+                    quizScore += 10;
+                    feedback.setText("✅ إجابة صحيحة! حصلت على 10 نقاط.");
+                } else {
+                    quizWrong.add(q);
+                    String correctText = correctAnswer >= 0 && correctAnswer < 4
+                        ? options.optString(correctAnswer) : "غير محددة";
+                    feedback.setText("❌ إجابة غير صحيحة. الإجابة الصحيحة: " + correctText);
+                }
+
+                for (Button choice : choices) {
+                    choice.setEnabled(false);
+                }
+
+                feedback.append(
+                    "\\n\\nالتوضيح: " + q.optString("explanation", "لا يوجد توضيح.")
+                    + "\\n\\nالمصدر: " + q.optString("source", "غير محدد")
+                );
+
+                Button next = btn2(
+                    quizIndex + 1 < quizRound.size()
+                        ? "➡️ السؤال التالي" : "🏁 عرض النتيجة",
+                    "تابع المسابقة"
+                );
+                next.setOnClickListener(x -> {
+                    quizIndex++;
+                    showQuizQuestion();
+                });
+                content.addView(next);
+            });
+
+            content.addView(choices[i]);
+        }
+
+        content.addView(feedback);
+    }
+
+    void showQuizResult() {
+        currentPage = "quiz_result";
+        base("🏆 نتيجة المسابقة");
+
+        int total = quizRound.size();
+        int percentage = total == 0 ? 0 : (quizCorrect * 100 / total);
+
+        TextView result = title(
+            "أحسنت! انتهت الجولة 🎉",
+            23
+        );
+        result.setTextColor(gold);
+        content.addView(result);
+
+        TextView details = title(
+            "إجابات صحيحة: " + quizCorrect + " من " + total
+                + "\\nالنقاط: " + quizScore
+                + "\\nالنسبة: " + percentage + "%",
+            20
+        );
+        details.setTextColor(isDarkMode ? Color.WHITE : dark);
+        details.setPadding(12, 24, 12, 24);
+        content.addView(details);
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences("noor_quiz", MODE_PRIVATE);
+
+        int best = Math.max(
+            prefs.getInt("best_score", 0),
+            quizScore
+        );
+
+        if (!quizResultSaved) {
+            int rounds = prefs.getInt("rounds", 0) + 1;
+            int totalPoints = prefs.getInt("total_points", 0) + quizScore;
+
+            prefs.edit()
+                .putInt("best_score", best)
+                .putInt("rounds", rounds)
+                .putInt("total_points", totalPoints)
+                .apply();
+
+            quizResultSaved = true;
+        }
+
+        int rounds = prefs.getInt("rounds", 0);
+
+        java.util.Set<String> badges = new java.util.HashSet<>(
+            prefs.getStringSet("badges", new java.util.HashSet<String>())
+        );
+
+        if (rounds >= 1) badges.add("first");
+        if (percentage >= 70) badges.add("learner");
+        if (percentage == 100) badges.add("perfect");
+        if (rounds >= 5) badges.add("persistent");
+
+        prefs.edit().putStringSet("badges", badges).apply();
+
+        StringBuilder badgeText = new StringBuilder("🏆 إنجازاتك\n");
+
+        if (badges.contains("first"))
+            badgeText.append("🥉 أول جولة\n");
+        if (badges.contains("learner"))
+            badgeText.append("🥈 متعلم\n");
+        if (badges.contains("perfect"))
+            badgeText.append("🥇 علامة كاملة\n");
+        if (badges.contains("persistent"))
+            badgeText.append("🔥 مثابر\n");
+
+        TextView badgeView = title(badgeText.toString(), 18);
+        badgeView.setTextColor(gold);
+        badgeView.setPadding(12, 18, 12, 18);
+        badgeView.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 18
+        ));
+        content.addView(badgeView);
+
+        TextView record = title(
+            "🏅 أفضل نتيجة: " + best
+                + "\\nعدد الجولات: " + rounds,
+            16
+        );
+        record.setTextColor(gold);
+        content.addView(record);
+
+        Button review = btn2(
+            "📋 مراجعة الإجابات الخاطئة",
+            "عدد الأخطاء: " + quizWrong.size()
+        );
+        review.setOnClickListener(v -> showQuizWrongAnswers());
+        content.addView(review);
+
+        Button again = btn2("🔄 جولة جديدة", "ابدأ تحدياً جديداً");
+        again.setOnClickListener(v -> showQuizMenu());
+        content.addView(again);
+
+        Button home = btn2("🏠 الرئيسية", "العودة إلى نور الهدى");
+        home.setOnClickListener(v -> showHome());
+        content.addView(home);
+    }
+
+
+    void showQuizWrongAnswers() {
+        currentPage = "quiz_wrong";
+        base("📋 مراجعة الإجابات الخاطئة");
+
+        if (quizWrong.isEmpty()) {
+            TextView perfect = title(
+                "🎉 أحسنت! لم تخطئ في أي سؤال.",
+                20
+            );
+            perfect.setTextColor(gold);
+            content.addView(perfect);
+        } else {
+            TextView heading = title(
+                "راجع الأسئلة التي تحتاج إلى تعلمها",
+                17
+            );
+            heading.setTextColor(gold);
+            content.addView(heading);
+
+            for (JSONObject q : quizWrong) {
+                TextView question = title(
+                    "❓ " + q.optString("question"),
+                    18
+                );
+                question.setTextColor(isDarkMode ? Color.WHITE : dark);
+                question.setPadding(12, 16, 12, 10);
+                content.addView(question);
+
+                JSONArray options = q.optJSONArray("options");
+                int answer = q.optInt("answer", -1);
+
+                if (options != null && answer >= 0 && answer < options.length()) {
+                    TextView correct = title(
+                        "✅ الإجابة الصحيحة: " + options.optString(answer),
+                        16
+                    );
+                    correct.setTextColor(gold);
+                    content.addView(correct);
+                }
+
+                TextView explanation = title(
+                    "التوضيح: " + q.optString("explanation")
+                        + "\\n\\nالمصدر: " + q.optString("source"),
+                    15
+                );
+                explanation.setTextColor(isDarkMode ? Color.LTGRAY : dark);
+                explanation.setPadding(12, 8, 12, 18);
+                content.addView(explanation);
+                content.addView(section("ــــــــــــــــــــــــــــ"));
+            }
+        }
+
+        Button back = btn2("↩️ العودة للنتيجة", "الرجوع إلى نتيجة الجولة");
+        back.setOnClickListener(v -> showQuizResult());
+        content.addView(back);
+    }
+
     void showBooks() {
         currentPage = "books";
         base("📚 مكتبة الكتب");
@@ -1521,6 +2010,24 @@ LinearLayout root, content;
 
     @Override
     public void onBackPressed() {
+
+        if ("quiz_wrong".equals(currentPage)) {
+            showQuizResult();
+            return;
+        }
+
+        if ("quiz_play".equals(currentPage) ||
+            "quiz_result".equals(currentPage) ||
+            "quiz_favorites".equals(currentPage) ||
+            "quiz_stats".equals(currentPage)) {
+            showQuizMenu();
+            return;
+        }
+
+        if ("quiz_menu".equals(currentPage)) {
+            showHome();
+            return;
+        }
 
         // الصفحات الفرعية
         if ("islamic_topic".equals(currentPage)) {
