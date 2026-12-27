@@ -188,7 +188,7 @@ LinearLayout root, content;
     TextView title(String t, int size) {
         TextView v = new TextView(this);
         v.setText(t);
-        v.setTextColor(currentPage.equals("home") ? Color.WHITE : Color.BLACK);
+        v.setTextColor(currentPage.equals("home") || isDarkMode ? Color.WHITE : Color.BLACK);
         v.setTextSize(size);
         v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         v.setGravity(Gravity.CENTER);
@@ -201,7 +201,7 @@ LinearLayout root, content;
         b.setText(text);
         b.setTextSize(18);
         boolean home = currentPage.equals("home");
-        b.setTextColor(home ? Color.WHITE : Color.BLACK);
+        b.setTextColor(home || isDarkMode ? Color.WHITE : Color.BLACK);
         b.setAllCaps(false);
         b.setGravity(Gravity.CENTER);
         b.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -215,7 +215,10 @@ LinearLayout root, content;
         if (currentPage.equals("home")) {
             b.setBackground(cardBackground(Color.rgb(13,82,58),gold,22));
         } else {
-            b.setBackground(cardBackground(Color.WHITE,gold,22));
+            b.setBackground(cardBackground(
+                isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+                gold,22
+            ));
         }
         return b;
     }
@@ -624,7 +627,7 @@ LinearLayout root, content;
             "تعلم أمور دينك بسهولة",
             21
         );
-        intro.setTextColor(Color.WHITE);
+        intro.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
         intro.setGravity(Gravity.CENTER);
         intro.setTextDirection(View.TEXT_DIRECTION_RTL);
         intro.setPadding(10,10,10,20);
@@ -1227,8 +1230,8 @@ LinearLayout root, content;
 
         TextView summary = title(
             "⭐ إجمالي النقاط: " + points
-                + "\\n🏆 أفضل نتيجة: " + best
-                + "\\n🎮 الجولات المكتملة: " + rounds,
+                + "\n🏆 أفضل نتيجة: " + best
+                + "\n🎮 الجولات المكتملة: " + rounds,
             19
         );
         summary.setTextColor(gold);
@@ -1388,8 +1391,8 @@ LinearLayout root, content;
                 }
 
                 feedback.append(
-                    "\\n\\nالتوضيح: " + q.optString("explanation", "لا يوجد توضيح.")
-                    + "\\n\\nالمصدر: " + q.optString("source", "غير محدد")
+                    "\n\nالتوضيح: " + q.optString("explanation", "لا يوجد توضيح.")
+                    + "\n\nالمصدر: " + q.optString("source", "غير محدد")
                 );
 
                 Button next = btn2(
@@ -1426,8 +1429,8 @@ LinearLayout root, content;
 
         TextView details = title(
             "إجابات صحيحة: " + quizCorrect + " من " + total
-                + "\\nالنقاط: " + quizScore
-                + "\\nالنسبة: " + percentage + "%",
+                + "\nالنقاط: " + quizScore
+                + "\nالنسبة: " + percentage + "%",
             20
         );
         details.setTextColor(isDarkMode ? Color.WHITE : dark);
@@ -1490,7 +1493,7 @@ LinearLayout root, content;
 
         TextView record = title(
             "🏅 أفضل نتيجة: " + best
-                + "\\nعدد الجولات: " + rounds,
+                + "\nعدد الجولات: " + rounds,
             16
         );
         record.setTextColor(gold);
@@ -1555,7 +1558,7 @@ LinearLayout root, content;
 
                 TextView explanation = title(
                     "التوضيح: " + q.optString("explanation")
-                        + "\\n\\nالمصدر: " + q.optString("source"),
+                        + "\n\nالمصدر: " + q.optString("source"),
                     15
                 );
                 explanation.setTextColor(isDarkMode ? Color.LTGRAY : dark);
@@ -1927,7 +1930,7 @@ LinearLayout root, content;
         base("⚙️ الإعدادات");
 
         TextView info = title("إعدادات تطبيق نور", 20);
-        info.setTextColor(Color.WHITE);
+        info.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
         content.addView(info);
 
         android.widget.Switch darkMode = new android.widget.Switch(this);
@@ -2116,11 +2119,15 @@ LinearLayout root, content;
         EditText search = new EditText(this);
         search.setHint("ابحث عن سورة أو ذكر أو اسم من أسماء الله...");
         search.setTextSize(16);
+        search.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
+        search.setHintTextColor(isDarkMode ? Color.LTGRAY : Color.GRAY);
         search.setSingleLine(true);
         search.setGravity(Gravity.RIGHT);
         search.setTextDirection(View.TEXT_DIRECTION_RTL);
         search.setPadding(20,15,20,15);
-        search.setBackground(cardBackground(Color.WHITE, gold, 18));
+        search.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE, gold, 18
+        ));
         content.addView(search);
 
         TextView info = title("اكتب كلمة للبحث", 15);
@@ -2180,7 +2187,7 @@ LinearLayout root, content;
                                 17
                             );
 
-                            item.setTextColor(Color.WHITE);
+                            item.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
                             item.setPadding(18,18,18,18);
 
                             results.addView(item);
@@ -2256,12 +2263,17 @@ LinearLayout root, content;
         EditText search = new EditText(this);
         search.setHint("🔎 ابحث عن سورة...");
         search.setTextSize(17);
+        search.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
+        search.setHintTextColor(isDarkMode ? Color.LTGRAY : Color.GRAY);
         search.setSingleLine(true);
         search.setGravity(Gravity.RIGHT);
         search.setTextDirection(View.TEXT_DIRECTION_RTL);
         search.setPadding(20,15,20,15);
         search.setBackground(
-            cardBackground(Color.WHITE, gold, 18)
+            cardBackground(
+                isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+                gold, 18
+            )
         );
         content.addView(search);
 
@@ -3392,15 +3404,23 @@ LinearLayout root, content;
         Button add = new Button(this);
         add.setText("🔢 ذكرته");
         add.setTextSize(18);
-        add.setTextColor(Color.WHITE);
+        add.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
         add.setAllCaps(false);
         add.setMinHeight(60);
+        add.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 16
+        ));
 
         Button reset = new Button(this);
         reset.setText("↩️ إعادة");
         reset.setTextSize(16);
-        reset.setTextColor(Color.WHITE);
+        reset.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
         reset.setAllCaps(false);
+        reset.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+            gold, 16
+        ));
 
         Runnable updateCounter = () -> {
 
@@ -3562,8 +3582,8 @@ LinearLayout root, content;
         content.addView(titleView);
 
         TextView phoneInfo = title(
-            "📱 التاريخ حسب الهاتف\\n" +
-            "📅 " + gregorianDate + "\\n" +
+            "📱 التاريخ حسب الهاتف\n" +
+            "📅 " + gregorianDate + "\n" +
             String.format(Locale.getDefault(), "⏰ %02d:%02d", hour, minute),
             20
         );
@@ -3677,7 +3697,12 @@ LinearLayout root, content;
         EditText search = new EditText(this);
         search.setHint("🔎 ابحث عن نبي");
         search.setTextSize(17);
+        search.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
+        search.setHintTextColor(isDarkMode ? Color.LTGRAY : Color.GRAY);
         search.setSingleLine(true);
+        search.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(30,42,37) : Color.WHITE, gold, 18
+        ));
         content.addView(search);
 
         Button favorites = btn("⭐ المفضلة");
@@ -3813,7 +3838,7 @@ LinearLayout root, content;
             source
         );
 
-        text.setTextColor(Color.rgb(35, 35, 35));
+        text.setTextColor(isDarkMode ? Color.WHITE : Color.rgb(35, 35, 35));
         text.setTextSize(20);
         text.setGravity(Gravity.RIGHT);
         text.setPadding(25, 25, 25, 25);
@@ -3935,7 +3960,7 @@ void showTasbeeh() {
         for(String x:names) {
             TextView t=new TextView(this);
             t.setText("﴿ "+x+" ﴾");
-            t.setTextColor(Color.BLACK);
+            t.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
             t.setTextSize(21);
             t.setGravity(Gravity.CENTER);
             t.setPadding(10,12,10,12);
@@ -3949,7 +3974,7 @@ void showTasbeeh() {
         base("🕌 مواقيت الصلاة");
 
         TextView loading = title("جاري تحديد الموقع وتحميل المواقيت...",18);
-        loading.setTextColor(Color.WHITE);
+        loading.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
         content.addView(loading);
 
         android.location.LocationManager lm =
