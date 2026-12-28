@@ -2048,6 +2048,11 @@ LinearLayout root, content;
             return;
         }
 
+        if ("khatma".equals(currentPage)) {
+            showQuran();
+            return;
+        }
+
         if ("surah".equals(currentPage) ||
             "favorites".equals(currentPage)) {
             showQuran();
@@ -2227,6 +2232,87 @@ LinearLayout root, content;
         );
     }
 
+    void showKhatma() {
+        currentPage = "khatma";
+        base("📊 تقدم الختمة");
+
+        final int totalVerses = 6236;
+
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("noor_khatma", MODE_PRIVATE);
+
+        java.util.Set<String> savedVerses =
+                new java.util.HashSet<>(
+                        prefs.getStringSet(
+                                "read_verses",
+                                java.util.Collections.emptySet()
+                        )
+                );
+
+        int readCount = Math.min(savedVerses.size(), totalVerses);
+        int remaining = totalVerses - readCount;
+        int percentage = Math.round(
+                readCount * 100f / totalVerses
+        );
+
+        TextView intro = title(
+                "🌙 رحلتك في ختم القرآن الكريم",
+                21
+        );
+        intro.setTextColor(gold);
+        content.addView(intro);
+
+        TextView readInfo = title(
+                "📖 الآيات المقروءة والمسجلة: " + readCount
+                        + " من " + totalVerses,
+                18
+        );
+        content.addView(readInfo);
+
+        android.widget.ProgressBar progress =
+                new android.widget.ProgressBar(
+                        this,
+                        null,
+                        android.R.attr.progressBarStyleHorizontal
+                );
+
+        progress.setMax(totalVerses);
+        progress.setProgress(readCount);
+
+        LinearLayout.LayoutParams progressParams =
+                new LinearLayout.LayoutParams(-1, 28);
+        progressParams.setMargins(16, 20, 16, 20);
+        content.addView(progress, progressParams);
+
+        TextView percentInfo = title(
+                "نسبة إكمال الختمة: " + percentage + "%",
+                22
+        );
+        percentInfo.setTextColor(gold);
+        content.addView(percentInfo);
+
+        TextView remainingInfo = title(
+                "📚 الآيات المتبقية: " + remaining,
+                19
+        );
+        content.addView(remainingInfo);
+
+        if (remaining == 0) {
+            TextView completed = title(
+                    "🎉 مبارك! اكتملت الختمة",
+                    21
+            );
+            completed.setTextColor(gold);
+            content.addView(completed);
+        } else {
+            TextView encouragement = title(
+                    "واصل القراءة وسجّل كل صفحة بعد الانتهاء منها.",
+                    16
+            );
+            content.addView(encouragement);
+        }
+    }
+
     void showQuran() {
         currentPage = "quran";
         base("القرآن الكريم");
@@ -2234,6 +2320,10 @@ LinearLayout root, content;
         TextView info = title("✦  سُوَرُ القُرآنِ الكَرِيم  ✦",20);
         info.setTextColor(Color.rgb(235,205,120));
         content.addView(info);
+
+        Button khatmaButton = btn("📊 تقدم الختمة");
+        khatmaButton.setOnClickListener(v -> showKhatma());
+        content.addView(khatmaButton);
 
         Button globalSearch = btn("🔎 البحث العام");
         globalSearch.setOnClickListener(v -> showGlobalSearch());
@@ -2473,6 +2563,12 @@ LinearLayout root, content;
         final java.util.ArrayList<String> pages =
                 new java.util.ArrayList<>();
 
+        final java.util.ArrayList<java.util.ArrayList<String>> pageVerseKeys =
+                new java.util.ArrayList<>();
+
+        java.util.ArrayList<String> currentPageVerseKeys =
+                new java.util.ArrayList<>();
+
         final int charsPerPage = 1750;
 
         StringBuilder currentText = new StringBuilder();
@@ -2491,10 +2587,18 @@ LinearLayout root, content;
                     currentChars + verse.length() > charsPerPage) {
 
                 pages.add(currentText.toString().trim());
+                pageVerseKeys.add(
+                        new java.util.ArrayList<>(currentPageVerseKeys)
+                );
+                currentPageVerseKeys.clear();
 
                 currentText.setLength(0);
                 currentChars = 0;
             }
+
+            currentPageVerseKeys.add(
+                    selectedSurahNumber + ":" + verseNumbers.get(i)
+            );
 
             currentText.append(verse);
             currentChars += verse.length();
@@ -2502,6 +2606,9 @@ LinearLayout root, content;
 
         if (currentText.length() > 0) {
             pages.add(currentText.toString().trim());
+            pageVerseKeys.add(
+                    new java.util.ArrayList<>(currentPageVerseKeys)
+            );
         }
 
         final float density =
@@ -2754,6 +2861,125 @@ LinearLayout root, content;
                 Math.max(0, Math.min(startPage, pages.size() - 1))
         };
 
+        final android.content.SharedPreferences bookmark =
+                getSharedPreferences("noor_bookmark", MODE_PRIVATE);
+
+        android.widget.LinearLayout bookmarkBar =
+                new android.widget.LinearLayout(this);
+
+        bookmarkBar.setOrientation(
+                android.widget.LinearLayout.HORIZONTAL
+        );
+
+        bookmarkBar.setPadding(d8, d8, d8, d8);
+
+        Button saveBookmark = btn("🔖 حفظ المرجعية");
+
+        Button openBookmark = btn("📖 العودة للمرجعية");
+
+        saveBookmark.setOnClickListener(v -> {
+            bookmark.edit()
+                    .putString("surah", name)
+                    .putInt("page", currentPageIndex[0])
+                    .putBoolean("saved", true)
+                    .apply();
+
+            android.widget.Toast.makeText(
+                    this,
+                    "تم حفظ مرجعيتك في سورة " + name,
+                    android.widget.Toast.LENGTH_SHORT
+            ).show();
+        });
+
+        openBookmark.setOnClickListener(v -> {
+            if (!bookmark.getBoolean("saved", false)) {
+                android.widget.Toast.makeText(
+                        this,
+                        "لا توجد مرجعية محفوظة بعد",
+                        android.widget.Toast.LENGTH_SHORT
+                ).show();
+                return;
+            }
+
+            String savedSurah = bookmark.getString("surah", "");
+
+            if (savedSurah == null ||
+                    !java.util.Arrays.asList(surahs).contains(savedSurah)) {
+                return;
+            }
+
+            showSurah(
+                    savedSurah,
+                    bookmark.getInt("page", 0)
+            );
+        });
+
+        bookmarkBar.addView(
+                saveBookmark,
+                new android.widget.LinearLayout.LayoutParams(
+                        0, -2, 1f
+                )
+        );
+
+        bookmarkBar.addView(
+                openBookmark,
+                new android.widget.LinearLayout.LayoutParams(
+                        0, -2, 1f
+                )
+        );
+
+        mushaf.addView(bookmarkBar);
+
+        final android.content.SharedPreferences khatmaPrefs =
+                getSharedPreferences("noor_khatma", MODE_PRIVATE);
+
+        Button markPageRead = btn("✓ تمت قراءة الصفحة");
+
+        mushaf.addView(
+                markPageRead,
+                new android.widget.LinearLayout.LayoutParams(
+                        -1, -2
+                )
+        );
+
+        markPageRead.setOnClickListener(v -> {
+            java.util.Set<String> savedVerses =
+                    new java.util.HashSet<>(
+                            khatmaPrefs.getStringSet(
+                                    "read_verses",
+                                    java.util.Collections.emptySet()
+                            )
+                    );
+
+            int oldCount = savedVerses.size();
+
+            savedVerses.addAll(
+                    pageVerseKeys.get(currentPageIndex[0])
+            );
+
+            if (savedVerses.size() == oldCount) {
+                android.widget.Toast.makeText(
+                        this,
+                        "هذه الصفحة مسجلة مسبقًا ✓",
+                        android.widget.Toast.LENGTH_SHORT
+                ).show();
+                return;
+            }
+
+            khatmaPrefs.edit()
+                    .putStringSet("read_verses", savedVerses)
+                    .apply();
+
+            markPageRead.setText("✓ تم تسجيل قراءة هذه الصفحة");
+
+            android.widget.Toast.makeText(
+                    this,
+                    "تم تسجيل قراءة الصفحة وحفظ تقدمك",
+                    android.widget.Toast.LENGTH_SHORT
+            ).show();
+        });
+
+
         final android.content.SharedPreferences reading =
                 getSharedPreferences("noor_reading", MODE_PRIVATE);
 
@@ -2767,6 +2993,20 @@ LinearLayout root, content;
             public void run() {
 
                 int index = currentPageIndex[0];
+
+                java.util.Set<String> savedVerses =
+                        khatmaPrefs.getStringSet(
+                                "read_verses",
+                                java.util.Collections.emptySet()
+                        );
+
+                markPageRead.setText(
+                        savedVerses.containsAll(pageVerseKeys.get(index))
+                                ? "✓ تم تسجيل قراءة هذه الصفحة"
+                                : "✓ تمت قراءة الصفحة"
+                );
+
+
 
                 reading.edit()
                         .putString("last_surah", name)
