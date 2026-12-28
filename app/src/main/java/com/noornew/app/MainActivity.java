@@ -2413,8 +2413,31 @@ LinearLayout root, content;
                 if (parts.length == 3 &&
                         Integer.parseInt(parts[0]) == selectedSurahNumber) {
 
-                    verseNumbers.add(Integer.parseInt(parts[1]));
-                    verses.add(parts[2].trim());
+                    int verseNumber = Integer.parseInt(parts[1]);
+                    String verseText = parts[2].trim();
+
+                    // منع تكرار البسملة في بداية السور
+                    // مع الحفاظ على آية البسملة في سورة الفاتحة
+                    if (verseNumber == 1 &&
+                            selectedSurahNumber != 9) {
+
+                        String[] basmalaPrefixes = {
+                            "بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ",
+                            "بِّسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ"
+                        };
+
+                        for (String prefix : basmalaPrefixes) {
+                            if (verseText.startsWith(prefix)) {
+                                verseText = verseText
+                                        .substring(prefix.length())
+                                        .trim();
+                                break;
+                            }
+                        }
+                    }
+
+                    verseNumbers.add(verseNumber);
+                    verses.add(verseText);
                 }
             }
 
