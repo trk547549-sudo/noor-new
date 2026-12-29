@@ -32,6 +32,12 @@ LinearLayout root, content;
     int gold = Color.rgb(205,165,70);
     int dark = Color.rgb(18,28,25);
     String currentPage = "home";
+    private android.media.MediaPlayer quranPlayer;
+    private Button quranAudioButton;
+    private Button quranAyahButton;
+    private int selectedGlobalAyahNumber = -1;
+    private int selectedAyahNumber = -1;
+    private boolean isSurahPlaying = false;
     boolean isDarkMode = true;
     private long lastBackPressTime = 0;
     private SensorManager qiblaSensorManager;
@@ -2458,6 +2464,12 @@ LinearLayout root, content;
     }
 
     void showSurah(String name, int startPage) {
+        stopQuranAudio();
+        quranAudioButton = null;
+        quranAyahButton = null;
+        selectedGlobalAyahNumber = -1;
+        selectedAyahNumber = -1;
+
         currentPage = "surah";
         base("");
 
@@ -2482,6 +2494,9 @@ LinearLayout root, content;
         final java.util.ArrayList<Integer> verseNumbers =
                 new java.util.ArrayList<>();
 
+        final java.util.ArrayList<Integer> globalAyahNumbers =
+                new java.util.ArrayList<>();
+
         try {
             java.io.InputStream is =
                     getAssets().open("quran-simple.txt");
@@ -2496,14 +2511,31 @@ LinearLayout root, content;
 
             String line;
 
+            int globalAyahNumber = 0;
+
             while ((line = br.readLine()) != null) {
 
                 String[] parts = line.split("\\|", 3);
 
-                if (parts.length == 3 &&
-                        Integer.parseInt(parts[0]) == selectedSurahNumber) {
+                if (parts.length != 3) {
+                    continue;
+                }
 
-                    int verseNumber = Integer.parseInt(parts[1]);
+                int lineSurah;
+                int lineAyah;
+
+                try {
+                    lineSurah = Integer.parseInt(parts[0]);
+                    lineAyah = Integer.parseInt(parts[1]);
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+
+                globalAyahNumber++;
+
+                if (lineSurah == selectedSurahNumber) {
+
+                    int verseNumber = lineAyah;
                     String verseText = parts[2].trim();
 
                     // منع تكرار البسملة في بداية السور
@@ -2528,6 +2560,7 @@ LinearLayout root, content;
 
                     verseNumbers.add(verseNumber);
                     verses.add(verseText);
+                    globalAyahNumbers.add(globalAyahNumber);
                 }
             }
 
@@ -2566,7 +2599,13 @@ LinearLayout root, content;
         final java.util.ArrayList<java.util.ArrayList<String>> pageVerseKeys =
                 new java.util.ArrayList<>();
 
+        final java.util.ArrayList<java.util.ArrayList<int[]>> pageAyahRanges =
+                new java.util.ArrayList<>();
+
         java.util.ArrayList<String> currentPageVerseKeys =
+                new java.util.ArrayList<>();
+
+        java.util.ArrayList<int[]> currentPageAyahRanges =
                 new java.util.ArrayList<>();
 
         final int charsPerPage = 1750;
@@ -2590,7 +2629,13 @@ LinearLayout root, content;
                 pageVerseKeys.add(
                         new java.util.ArrayList<>(currentPageVerseKeys)
                 );
+
+                pageAyahRanges.add(
+                        new java.util.ArrayList<>(currentPageAyahRanges)
+                );
+
                 currentPageVerseKeys.clear();
+                currentPageAyahRanges.clear();
 
                 currentText.setLength(0);
                 currentChars = 0;
@@ -2598,6 +2643,17 @@ LinearLayout root, content;
 
             currentPageVerseKeys.add(
                     selectedSurahNumber + ":" + verseNumbers.get(i)
+            );
+
+            int verseStart = currentText.length();
+
+            currentPageAyahRanges.add(
+                    new int[] {
+                            verseStart,
+                            verseStart + verse.length(),
+                            globalAyahNumbers.get(i),
+                            verseNumbers.get(i)
+                    }
             );
 
             currentText.append(verse);
@@ -2608,6 +2664,10 @@ LinearLayout root, content;
             pages.add(currentText.toString().trim());
             pageVerseKeys.add(
                     new java.util.ArrayList<>(currentPageVerseKeys)
+            );
+
+            pageAyahRanges.add(
+                    new java.util.ArrayList<>(currentPageAyahRanges)
             );
         }
 
@@ -2696,6 +2756,37 @@ LinearLayout root, content;
                 new android.widget.LinearLayout.LayoutParams(
                         -1,
                         (int)(68 * density)
+                )
+        );
+
+        /*
+         * تشغيل سورة كاملة بصوت مشاري العفاسي
+         */
+
+        final Button audioButton = btn("▶ استماع للسورة");
+        quranAudioButton = audioButton;
+
+        audioButton.setOnClickListener(v -> {
+
+            if (quranPlayer != null && isSurahPlaying) {
+                stopQuranAudio();
+                return;
+            }
+
+            String audioUrl =
+                    "https://cdn.islamic.network/quran/audio-surah/64/ar.alafasy/"
+                            + selectedSurahNumber
+                            + ".mp3";
+
+            audioButton.setText("⏳ جاري تجهيز التلاوة...");
+            playQuranAudio(audioUrl, true);
+        });
+
+        mushaf.addView(
+                audioButton,
+                new android.widget.LinearLayout.LayoutParams(
+                        -1,
+                        -2
                 )
         );
 
@@ -2842,6 +2933,37 @@ LinearLayout root, content;
                 new android.widget.LinearLayout.LayoutParams(
                         -1,
                         (int)(28 * density)
+                )
+        );
+
+        final Button ayahAudioButton = btn("▶ استماع للآية المحددة");
+        quranAyahButton = ayahAudioButton;
+        ayahAudioButton.setVisibility(android.view.View.GONE);
+
+        ayahAudioButton.setOnClickListener(v -> {
+            if (selectedGlobalAyahNumber < 1) {
+                return;
+            }
+
+            if (quranPlayer != null && !isSurahPlaying) {
+                stopQuranAudio();
+                return;
+            }
+
+            String ayahAudioUrl =
+                    "https://cdn.islamic.network/quran/audio/64/ar.alafasy/"
+                            + selectedGlobalAyahNumber
+                            + ".mp3";
+
+            ayahAudioButton.setText("⏳ جاري تجهيز الآية...");
+            playQuranAudio(ayahAudioUrl, false);
+        });
+
+        mushaf.addView(
+                ayahAudioButton,
+                new android.widget.LinearLayout.LayoutParams(
+                        -1,
+                        -2
                 )
         );
 
@@ -3061,6 +3183,8 @@ LinearLayout root, content;
                             if (Math.abs(dx) > 80 &&
                                     Math.abs(dx) > Math.abs(dy)) {
 
+                                int previousPageIndex = currentPageIndex[0];
+
                                 /*
                                  * سحب لليسار = الصفحة التالية
                                  */
@@ -3081,7 +3205,61 @@ LinearLayout root, content;
                                     currentPageIndex[0]--;
                                 }
 
-                                showPage.run();
+                                if (currentPageIndex[0] != previousPageIndex) {
+                                    stopQuranAudio();
+
+                                    selectedGlobalAyahNumber = -1;
+                                    selectedAyahNumber = -1;
+
+                                    ayahAudioButton.setVisibility(
+                                            android.view.View.GONE
+                                    );
+
+                                    ayahAudioButton.setText(
+                                            "▶ استماع للآية المحددة"
+                                    );
+
+                                    showPage.run();
+                                }
+
+                            } else if (Math.abs(dx) < 20 &&
+                                    Math.abs(dy) < 20) {
+
+                                int offset = page.getOffsetForPosition(
+                                        event.getX(),
+                                        event.getY()
+                                );
+
+                                stopQuranAudio();
+
+                                selectedGlobalAyahNumber = -1;
+                                selectedAyahNumber = -1;
+
+                                ayahAudioButton.setVisibility(
+                                        android.view.View.GONE
+                                );
+
+                                for (int[] range :
+                                        pageAyahRanges.get(currentPageIndex[0])) {
+
+                                    if (offset >= range[0] &&
+                                            offset < range[1]) {
+
+                                        selectedGlobalAyahNumber = range[2];
+                                        selectedAyahNumber = range[3];
+
+                                        ayahAudioButton.setText(
+                                                "▶ استماع للآية "
+                                                        + selectedAyahNumber
+                                        );
+
+                                        ayahAudioButton.setVisibility(
+                                                android.view.View.VISIBLE
+                                        );
+
+                                        break;
+                                    }
+                                }
                             }
 
                             return true;
@@ -4816,9 +4994,141 @@ void showTasbeeh() {
         }
     }
 
+
+    /*
+     * تشغيل تلاوة القرآن من رابط صوتي.
+     */
+    /*
+     * إعادة أزرار الصوت إلى حالتها الطبيعية.
+     */
+    private void resetQuranAudioButtons() {
+        if (quranAudioButton != null) {
+            quranAudioButton.setText("▶ استماع للسورة");
+        }
+
+        if (quranAyahButton != null) {
+            quranAyahButton.setText(
+                    selectedAyahNumber > 0
+                            ? "▶ استماع للآية " + selectedAyahNumber
+                            : "▶ استماع للآية المحددة"
+            );
+        }
+    }
+
+    /*
+     * تشغيل تلاوة القرآن من رابط صوتي.
+     */
+    private void playQuranAudio(String audioUrl, boolean fullSurah) {
+
+        stopQuranAudio();
+
+        final android.media.MediaPlayer player =
+                new android.media.MediaPlayer();
+
+        quranPlayer = player;
+        isSurahPlaying = fullSurah;
+
+        try {
+            player.setAudioStreamType(
+                    android.media.AudioManager.STREAM_MUSIC
+            );
+
+            player.setDataSource(audioUrl);
+
+            player.setOnPreparedListener(mp -> {
+                if (quranPlayer != player) {
+                    return;
+                }
+
+                player.start();
+
+                if (fullSurah && quranAudioButton != null) {
+                    quranAudioButton.setText("⏹ إيقاف التلاوة");
+                } else if (!fullSurah && quranAyahButton != null) {
+                    quranAyahButton.setText(
+                            "⏹ إيقاف الآية " + selectedAyahNumber
+                    );
+                }
+            });
+
+            player.setOnCompletionListener(mp -> {
+                if (quranPlayer != player) {
+                    return;
+                }
+
+                quranPlayer = null;
+                isSurahPlaying = false;
+                resetQuranAudioButtons();
+                player.release();
+            });
+
+            player.setOnErrorListener((mp, what, extra) -> {
+                if (quranPlayer != player) {
+                    return true;
+                }
+
+                quranPlayer = null;
+                isSurahPlaying = false;
+                resetQuranAudioButtons();
+                player.release();
+
+                Toast.makeText(
+                        this,
+                        "تعذر تشغيل التلاوة. تحقق من اتصال الإنترنت.",
+                        Toast.LENGTH_LONG
+                ).show();
+
+                return true;
+            });
+
+            player.prepareAsync();
+
+        } catch (Exception e) {
+            if (quranPlayer == player) {
+                quranPlayer = null;
+                isSurahPlaying = false;
+                player.release();
+            }
+
+            resetQuranAudioButtons();
+
+            Toast.makeText(
+                    this,
+                    "تعذر تجهيز الصوت: " + e.getMessage(),
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    /*
+     * إيقاف الصوت وتحرير موارد المشغّل.
+     */
+    private void stopQuranAudio() {
+        android.media.MediaPlayer oldPlayer = quranPlayer;
+
+        quranPlayer = null;
+        isSurahPlaying = false;
+        resetQuranAudioButtons();
+
+        if (oldPlayer == null) {
+            return;
+        }
+
+        try {
+            if (oldPlayer.isPlaying()) {
+                oldPlayer.stop();
+            }
+        } catch (Exception ignored) {
+        }
+
+        oldPlayer.release();
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+
+        stopQuranAudio();
 
         if (qiblaSensorManager != null)
             qiblaSensorManager.unregisterListener(qiblaSensorListener);
