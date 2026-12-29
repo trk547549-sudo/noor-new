@@ -35,9 +35,15 @@ LinearLayout root, content;
     private android.media.MediaPlayer quranPlayer;
     private Button quranAudioButton;
     private Button quranAyahButton;
+    private Button quranDownloadButton;
+    private Button quranOfflineButton;
+    private final android.os.Handler quranAudioHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
     private int selectedGlobalAyahNumber = -1;
     private int selectedAyahNumber = -1;
     private boolean isSurahPlaying = false;
+    private volatile boolean isQuranDownloadRunning = false;
+
     boolean isDarkMode = true;
     private long lastBackPressTime = 0;
     private SensorManager qiblaSensorManager;
@@ -2467,6 +2473,8 @@ LinearLayout root, content;
         stopQuranAudio();
         quranAudioButton = null;
         quranAyahButton = null;
+        quranDownloadButton = null;
+        quranOfflineButton = null;
         selectedGlobalAyahNumber = -1;
         selectedAyahNumber = -1;
 
@@ -2774,7 +2782,7 @@ LinearLayout root, content;
             }
 
             String audioUrl =
-                    "https://cdn.islamic.network/quran/audio-surah/64/ar.alafasy/"
+                    "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/"
                             + selectedSurahNumber
                             + ".mp3";
 
@@ -2788,6 +2796,36 @@ LinearLayout root, content;
                         -1,
                         -2
                 )
+        );
+
+        final Button downloadButton = btn("⬇ تنزيل السورة");
+        quranDownloadButton = downloadButton;
+
+        java.io.File savedAudio =
+                getSurahAudioFile(selectedSurahNumber);
+
+        if (savedAudio != null
+                && savedAudio.isFile()
+                && savedAudio.length() > 0) {
+            downloadButton.setText("✓ السورة محمّلة");
+        }
+
+        downloadButton.setOnClickListener(
+                v -> downloadSurahAudio(selectedSurahNumber)
+        );
+        mushaf.addView(
+                downloadButton,
+                new android.widget.LinearLayout.LayoutParams(-1, -2)
+        );
+
+        final Button offlineButton = btn("▶ استماع دون إنترنت");
+        quranOfflineButton = offlineButton;
+        offlineButton.setOnClickListener(
+                v -> playOfflineSurahAudio(selectedSurahNumber)
+        );
+        mushaf.addView(
+                offlineButton,
+                new android.widget.LinearLayout.LayoutParams(-1, -2)
         );
 
         /*
@@ -5122,6 +5160,311 @@ void showTasbeeh() {
         }
 
         oldPlayer.release();
+    }
+
+
+    /*
+     * مكان حفظ ملفات السور داخل مساحة التطبيق الخاصة.
+     */
+    private java.io.File getSurahAudioFile(int surahNumber) {
+        java.io.File directory = getExternalFilesDir(
+                android.os.Environment.DIRECTORY_MUSIC
+        );
+
+        if (directory == null) {
+            directory = getFilesDir();
+        }
+
+        directory = new java.io.File(directory, "quran_audio");
+
+        if (!directory.exists() && !directory.mkdirs()) {
+            return null;
+        }
+
+        return new java.io.File(
+                directory,
+                "surah_" + surahNumber + ".mp3"
+        );
+    }
+
+    /*
+     * تنزيل السورة وحفظها محليًا بعد اكتمال الملف.
+     */
+    private void downloadSurahAudio(int surahNumber) {
+        final Button requestButton = quranDownloadButton;
+
+        if (isQuranDownloadRunning) {
+            Toast.makeText(
+                    this,
+                    "هناك تنزيل جارٍ بالفعل.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        final java.io.File targetFile = getSurahAudioFile(surahNumber);
+
+        if (targetFile == null) {
+            Toast.makeText(
+                    this,
+                    "تعذر إنشاء مجلد حفظ التلاوة.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        if (targetFile.isFile() && targetFile.length() > 0) {
+            if (requestButton != null) {
+                requestButton.setText("✓ السورة محمّلة");
+            }
+
+            Toast.makeText(
+                    this,
+                    "السورة محمّلة مسبقًا.",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        isQuranDownloadRunning = true;
+
+        if (requestButton != null) {
+            requestButton.setEnabled(false);
+            requestButton.setText("⏳ جاري تنزيل السورة...");
+        }
+
+        new Thread(() -> {
+            java.io.File temporaryFile = new java.io.File(
+                    targetFile.getParentFile(),
+                    targetFile.getName() + ".part"
+            );
+
+            java.net.HttpURLConnection connection = null;
+            boolean success = false;
+
+            try {
+                java.net.URL url = new java.net.URL(
+                        "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/"
+                                + surahNumber + ".mp3"
+                );
+
+                connection = (java.net.HttpURLConnection)
+                        url.openConnection();
+
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setRequestMethod("GET");
+                connection.connect();
+
+                int responseCode = connection.getResponseCode();
+
+                if (responseCode != 200) {
+                    throw new java.io.IOException(
+                            "HTTP " + responseCode
+                    );
+                }
+
+                int contentLength = connection.getContentLength();
+
+                if (contentLength > 50 * 1024 * 1024) {
+                    throw new java.io.IOException(
+                            "حجم الملف أكبر من الحد المسموح."
+                    );
+                }
+
+                long downloaded = 0;
+
+                try (
+                    java.io.InputStream input =
+                            connection.getInputStream();
+
+                    java.io.FileOutputStream output =
+                            new java.io.FileOutputStream(temporaryFile)
+                ) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+
+                    while ((count = input.read(buffer)) != -1) {
+                        downloaded += count;
+
+                        if (downloaded > 50L * 1024 * 1024) {
+                            throw new java.io.IOException(
+                                    "تجاوز الملف الحد المسموح."
+                            );
+                        }
+
+                        output.write(buffer, 0, count);
+                    }
+
+                    output.flush();
+                }
+
+                if (!temporaryFile.isFile()
+                        || temporaryFile.length() == 0) {
+                    throw new java.io.IOException(
+                            "الملف الذي تم تنزيله فارغ."
+                    );
+                }
+
+                if (contentLength > 0
+                        && temporaryFile.length() != contentLength) {
+                    throw new java.io.IOException(
+                            "لم يكتمل تنزيل الملف."
+                    );
+                }
+
+                if (targetFile.exists() && !targetFile.delete()) {
+                    throw new java.io.IOException(
+                            "تعذر استبدال الملف القديم."
+                    );
+                }
+
+                if (!temporaryFile.renameTo(targetFile)) {
+                    throw new java.io.IOException(
+                            "تعذر حفظ الملف النهائي."
+                    );
+                }
+
+                success = true;
+
+            } catch (Exception e) {
+                android.util.Log.e(
+                        "NoorQuranAudio",
+                        "Surah download failed",
+                        e
+                );
+
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+
+                if (!success && temporaryFile.exists()) {
+                    temporaryFile.delete();
+                }
+
+                isQuranDownloadRunning = false;
+            }
+
+            final boolean completed = success;
+
+            quranAudioHandler.post(() -> {
+                if (quranDownloadButton == requestButton
+                        && requestButton != null) {
+
+                    requestButton.setEnabled(true);
+
+                    requestButton.setText(
+                            completed
+                                    ? "✓ السورة محمّلة"
+                                    : "⬇ إعادة تنزيل السورة"
+                    );
+                }
+
+                Toast.makeText(
+                        this,
+                        completed
+                                ? "تم تنزيل السورة وحفظها."
+                                : "فشل التنزيل. تحقق من الإنترنت وحاول مجددًا.",
+                        Toast.LENGTH_LONG
+                ).show();
+            });
+
+        }).start();
+    }
+
+    /*
+     * تشغيل السورة من الملف المحفوظ دون إنترنت.
+     */
+    private void playOfflineSurahAudio(int surahNumber) {
+        final java.io.File audioFile = getSurahAudioFile(surahNumber);
+
+        if (audioFile == null
+                || !audioFile.isFile()
+                || audioFile.length() == 0) {
+
+            Toast.makeText(
+                    this,
+                    "السورة غير محمّلة. نزّلها أولًا.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        stopQuranAudio();
+
+        final android.media.MediaPlayer player =
+                new android.media.MediaPlayer();
+
+        quranPlayer = player;
+        isSurahPlaying = true;
+
+        try {
+            player.setAudioStreamType(
+                    android.media.AudioManager.STREAM_MUSIC
+            );
+
+            player.setDataSource(audioFile.getAbsolutePath());
+
+            player.setOnPreparedListener(mp -> {
+                if (quranPlayer != player) {
+                    return;
+                }
+
+                player.start();
+
+                if (quranAudioButton != null) {
+                    quranAudioButton.setText("⏹ إيقاف التلاوة");
+                }
+            });
+
+            player.setOnCompletionListener(mp -> {
+                if (quranPlayer != player) {
+                    return;
+                }
+
+                quranPlayer = null;
+                isSurahPlaying = false;
+                resetQuranAudioButtons();
+                player.release();
+            });
+
+            player.setOnErrorListener((mp, what, extra) -> {
+                if (quranPlayer != player) {
+                    return true;
+                }
+
+                quranPlayer = null;
+                isSurahPlaying = false;
+                resetQuranAudioButtons();
+                player.release();
+
+                Toast.makeText(
+                        this,
+                        "تعذر تشغيل الملف المحفوظ.",
+                        Toast.LENGTH_LONG
+                ).show();
+
+                return true;
+            });
+
+            player.prepareAsync();
+
+        } catch (Exception e) {
+            if (quranPlayer == player) {
+                quranPlayer = null;
+                isSurahPlaying = false;
+                player.release();
+            }
+
+            resetQuranAudioButtons();
+
+            Toast.makeText(
+                    this,
+                    "تعذر تشغيل السورة: " + e.getMessage(),
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     @Override
