@@ -464,9 +464,185 @@ LinearLayout root, content;
             "مسابقة تفاعلية • 88 سؤالاً • اختبر معلوماتك"
         );
         quiz.setOnClickListener(v -> showQuizMenu());
-        content.addView(quiz);
+
+        Button basira = btn2(
+            "🧠 بصيرة",
+            "اكتشف موضوعات القرآن وروابط الآيات"
+        );
+        basira.setOnClickListener(v -> showBasira());
+
+        addRow(quiz, basira);
     }
 
+
+
+    String normalizeBasira(String text) {
+        return text
+                .replaceAll("[\\u064B-\\u065F\\u0670]", "")
+                .replace("أ", "ا")
+                .replace("إ", "ا")
+                .replace("آ", "ا")
+                .replace("ى", "ي")
+                .replace("ة", "ه")
+                .trim();
+    }
+
+    void showBasira() {
+        currentPage = "basira";
+        base("🧠 بصيرة");
+
+        TextView heading = title(
+                "🧠 اكتشف القرآن بعمق",
+                24
+        );
+        heading.setTextColor(gold);
+        content.addView(heading);
+
+        TextView intro = title(
+                "ابحث عن موضوع يهمك، واكتشف الآيات التي تتحدث عنه.",
+                16
+        );
+        intro.setPadding(12, 12, 12, 12);
+        content.addView(intro);
+
+        EditText search = new EditText(this);
+        search.setHint("مثلاً: الرحمة، الصبر، الدعاء...");
+        search.setSingleLine(true);
+        search.setTextSize(17);
+        search.setGravity(Gravity.RIGHT);
+        search.setTextDirection(View.TEXT_DIRECTION_RTL);
+        search.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
+        search.setHintTextColor(Color.GRAY);
+        search.setPadding(18, 15, 18, 15);
+        search.setBackground(cardBackground(
+                isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
+                gold, 18
+        ));
+        content.addView(search);
+
+        TextView topicsTitle = title("✦ موضوعات مقترحة ✦", 17);
+        topicsTitle.setTextColor(gold);
+        content.addView(topicsTitle);
+
+        LinearLayout topics = new LinearLayout(this);
+        topics.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(topics);
+
+        String[] suggestions = {
+                "الرحمة", "الصبر", "الدعاء",
+                "التوبة", "العلم", "الجنة"
+        };
+
+        for (String topic : suggestions) {
+            Button topicButton = btn(topic);
+            topicButton.setOnClickListener(v -> search.setText(topic));
+            topics.addView(topicButton);
+        }
+
+        TextView count = title("اكتب موضوعاً لعرض الآيات", 15);
+        count.setTextColor(Color.LTGRAY);
+        content.addView(count);
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
+
+        java.util.ArrayList<String> verses = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> surahNumbers = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> ayahNumbers = new java.util.ArrayList<>();
+
+        try {
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                            getAssets().open("quran-simple.txt"),
+                            java.nio.charset.StandardCharsets.UTF_8
+                    )
+            );
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] parts = line.split("\\|", 3);
+                if (parts.length != 3) continue;
+
+                try {
+                    surahNumbers.add(Integer.parseInt(parts[0]));
+                    ayahNumbers.add(Integer.parseInt(parts[1]));
+                    verses.add(parts[2]);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            reader.close();
+
+        } catch (Exception e) {
+            count.setText("تعذر تحميل القرآن الكريم.");
+            return;
+        }
+
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(
+                    CharSequence s, int start, int c, int a) {}
+
+            public void onTextChanged(
+                    CharSequence s, int start, int before, int c) {
+
+                results.removeAllViews();
+
+                String query = normalizeBasira(s.toString());
+
+                if (query.isEmpty()) {
+                    count.setText("اكتب موضوعاً لعرض الآيات");
+                    return;
+                }
+
+                int found = 0;
+
+                for (int i = 0; i < verses.size(); i++) {
+                    if (!normalizeBasira(verses.get(i)).contains(query)) {
+                        continue;
+                    }
+
+                    int sn = surahNumbers.get(i);
+                    int an = ayahNumbers.get(i);
+
+                    TextView item = title(
+                            "﴿ " + verses.get(i) + " ﴾\n\n" +
+                            "سورة " + surahs[sn - 1] +
+                            " • الآية " + an,
+                            17
+                    );
+
+                    item.setGravity(Gravity.RIGHT);
+                    item.setPadding(18, 20, 18, 20);
+                    item.setTextColor(
+                            isDarkMode ? Color.WHITE : dark
+                    );
+                    item.setBackground(cardBackground(
+                            isDarkMode
+                                    ? Color.rgb(20,55,42)
+                                    : Color.WHITE,
+                            gold, 16
+                    ));
+
+                    item.setOnClickListener(
+                            v -> showSurah(surahs[sn - 1])
+                    );
+
+                    results.addView(item);
+                    found++;
+
+                    if (found >= 60) break;
+                }
+
+                count.setText(
+                        found == 0
+                                ? "لم نجد آيات مطابقة لهذه الكلمة."
+                                : "عدد الآيات المعروضة: " + found
+                );
+            }
+
+            public void afterTextChanged(android.text.Editable e) {}
+        });
+    }
 
     void showAssistant() {
         currentPage = "assistant";
