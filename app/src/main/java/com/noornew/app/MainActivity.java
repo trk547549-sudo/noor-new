@@ -476,172 +476,428 @@ LinearLayout root, content;
 
 
 
+
     String normalizeBasira(String text) {
         return text
-                .replaceAll("[\\u064B-\\u065F\\u0670]", "")
+                .replaceAll("[\\u064B-\\u065F\\u0670\\u0640]", "")
                 .replace("أ", "ا")
                 .replace("إ", "ا")
                 .replace("آ", "ا")
+                .replace("ٱ", "ا")
                 .replace("ى", "ي")
                 .replace("ة", "ه")
                 .trim();
+    }
+
+    String[][] basiraTopics() {
+        try {
+            StringBuilder json = new StringBuilder();
+
+            java.io.BufferedReader reader =
+                    new java.io.BufferedReader(
+                            new java.io.InputStreamReader(
+                                    getAssets().open("basira_topics.json"),
+                                    java.nio.charset.StandardCharsets.UTF_8
+                            )
+                    );
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                json.append(line);
+            }
+            reader.close();
+
+            org.json.JSONArray list =
+                    new org.json.JSONObject(json.toString())
+                            .getJSONArray("topics");
+
+            String[][] result = new String[list.length()][3];
+
+            for (int i = 0; i < list.length(); i++) {
+                org.json.JSONObject item = list.getJSONObject(i);
+                org.json.JSONArray terms = item.getJSONArray("terms");
+
+                StringBuilder keywords = new StringBuilder();
+
+                for (int j = 0; j < terms.length(); j++) {
+                    if (j > 0) keywords.append(",");
+                    keywords.append(terms.getString(j));
+                }
+
+                result[i][0] = item.getString("title");
+                result[i][1] = item.getString("category");
+                result[i][2] = keywords.toString();
+            }
+
+            return result;
+
+        } catch (Exception e) {
+            android.util.Log.e("Basira", "تعذر تحميل فهرس الموضوعات", e);
+            return new String[0][3];
+        }
     }
 
     void showBasira() {
         currentPage = "basira";
         base("🧠 بصيرة");
 
-        TextView heading = title(
-                "🧠 اكتشف القرآن بعمق",
-                24
+        TextView hero = title("اكتشف القرآن بطريقة مختلفة", 24);
+        hero.setTextColor(gold);
+        content.addView(hero);
+
+        TextView intro = title(
+                "مساحة للاستكشاف والبحث والانتقال بين موضوعات القرآن وآياته.",
+                16
         );
+        content.addView(intro);
+
+        Button atlas = btn2(
+                "🗺️ أطلس الموضوعات",
+                "استكشف موضوعات قرآنية متعددة"
+        );
+        atlas.setOnClickListener(v -> showBasiraAtlas());
+        content.addView(atlas);
+
+        Button search = btn2(
+                "🔎 البحث والاستكشاف",
+                "ابحث عن لفظ أو عبارة في الآيات"
+        );
+        search.setOnClickListener(v -> showBasiraSearch());
+        content.addView(search);
+
+        Button journey = btn2(
+                "🌌 رحلة قرآنية",
+                "انتقل بين موضوعات مختارة للقراءة"
+        );
+        journey.setOnClickListener(v -> showBasiraJourney());
+        content.addView(journey);
+
+        TextView source = title(
+                "مصدر نص القرآن: Tanzil Project\nالنص محفوظ دون تعديل.",
+                13
+        );
+        source.setTextColor(Color.LTGRAY);
+        content.addView(source);
+
+        source.setOnClickListener(v -> {
+            try {
+                startActivity(new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://tanzil.net/")
+                ));
+            } catch (Exception ignored) {}
+        });
+    }
+
+    void showBasiraAtlas() {
+        currentPage = "basira";
+        base("🗺️ أطلس القرآن");
+
+        TextView heading = title("اختر موضوعًا للاستكشاف", 21);
         heading.setTextColor(gold);
         content.addView(heading);
 
-        TextView intro = title(
-                "ابحث عن موضوع يهمك، واكتشف الآيات التي تتحدث عنه.",
-                16
-        );
-        intro.setPadding(12, 12, 12, 12);
-        content.addView(intro);
+        String[][] topics = basiraTopics();
 
-        EditText search = new EditText(this);
-        search.setHint("مثلاً: الرحمة، الصبر، الدعاء...");
-        search.setSingleLine(true);
-        search.setTextSize(17);
-        search.setGravity(Gravity.RIGHT);
-        search.setTextDirection(View.TEXT_DIRECTION_RTL);
-        search.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
-        search.setHintTextColor(Color.GRAY);
-        search.setPadding(18, 15, 18, 15);
-        search.setBackground(cardBackground(
+        for (int i = 0; i < topics.length; i += 2) {
+            Button first = btn2(
+                    "✦ " + topics[i][0],
+                    topics[i][1]
+            );
+
+            final String firstTitle = topics[i][0];
+            String firstTerms = topics[i][2];
+            first.setOnClickListener(
+                    v -> showBasiraTopic(firstTitle, firstTerms)
+            );
+
+            if (i + 1 < topics.length) {
+                final int next = i + 1;
+                Button second = btn2(
+                        "✦ " + topics[next][0],
+                        topics[next][1]
+                );
+
+                String secondTerms = topics[next][2];
+                second.setOnClickListener(
+                        v -> showBasiraTopic(topics[next][0], secondTerms)
+                );
+
+                addRow(first, second);
+            } else {
+                content.addView(first);
+            }
+        }
+    }
+
+    void showBasiraTopic(String topic, String terms) {
+        currentPage = "basira";
+        base("🧠 بصيرة");
+
+        TextView heading = title("✦ " + topic, 25);
+        heading.setTextColor(gold);
+        content.addView(heading);
+
+        TextView explanation = title(
+                "الآيات التي وردت فيها ألفاظ مرتبطة بهذا الموضوع.",
+                15
+        );
+        content.addView(explanation);
+
+        TextView mapHeading = title("🗺️ استكشف موضوعات أخرى", 19);
+        mapHeading.setTextColor(gold);
+        content.addView(mapHeading);
+
+        TextView mapNote = title(
+                "اقتراحات للتنقل بين موضوعات من التصنيف نفسه، وليست تفسيرًا أو إثباتًا لعلاقة بين الآيات.",
+                13
+        );
+        content.addView(mapNote);
+
+        String selectedCategory = "";
+        String[][] allTopics = basiraTopics();
+
+        for (String[] item : allTopics) {
+            if (item.length >= 3 && item[0].equals(topic)) {
+                selectedCategory = item[1];
+                break;
+            }
+        }
+
+        int shown = 0;
+        for (String[] item : allTopics) {
+            if (item.length < 3 || item[0].equals(topic)) {
+                continue;
+            }
+
+            if (item[1].equals(selectedCategory) && shown < 6) {
+                final String nextTopic = item[0];
+                final String nextTerms = item[2];
+
+                Button related = btn2(
+                        "✦ " + nextTopic,
+                        "من تصنيف " + selectedCategory
+                );
+                related.setOnClickListener(
+                        v -> showBasiraTopic(nextTopic, nextTerms)
+                );
+                content.addView(related);
+                shown++;
+            }
+        }
+
+        if (shown == 0) {
+            content.addView(title(
+                    "لا توجد اقتراحات أخرى في هذا التصنيف حاليًا.",
+                    14
+            ));
+        }
+
+        TextView resultsHeading = title("📖 الآيات المرتبطة بألفاظ الموضوع", 19);
+        resultsHeading.setTextColor(gold);
+        content.addView(resultsHeading);
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results);
+
+        TextView count = title("جارٍ البحث...", 15);
+        content.addView(count);
+
+        showBasiraResults(terms, results, count);
+    }
+
+    void showBasiraSearch() {
+        currentPage = "basira";
+        base("🔎 البحث والاستكشاف");
+
+        TextView heading = title("ما الذي تريد اكتشافه؟", 22);
+        heading.setTextColor(gold);
+        content.addView(heading);
+
+        EditText input = new EditText(this);
+        input.setHint("اكتب كلمة أو عبارة قرآنية...");
+        input.setSingleLine(false);
+        input.setTextSize(17);
+        input.setGravity(Gravity.RIGHT);
+        input.setTextDirection(View.TEXT_DIRECTION_RTL);
+        input.setTextColor(isDarkMode ? Color.WHITE : Color.BLACK);
+        input.setHintTextColor(Color.GRAY);
+        input.setPadding(18, 15, 18, 15);
+        input.setBackground(cardBackground(
                 isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
                 gold, 18
         ));
-        content.addView(search);
+        content.addView(input);
 
-        TextView topicsTitle = title("✦ موضوعات مقترحة ✦", 17);
-        topicsTitle.setTextColor(gold);
-        content.addView(topicsTitle);
+        Button searchButton = btn2(
+                "🔍 ابدأ الاستكشاف",
+                "ابحث في نص الآيات"
+        );
+        content.addView(searchButton);
 
-        LinearLayout topics = new LinearLayout(this);
-        topics.setOrientation(LinearLayout.HORIZONTAL);
-        content.addView(topics);
-
-        String[] suggestions = {
-                "الرحمة", "الصبر", "الدعاء",
-                "التوبة", "العلم", "الجنة"
-        };
-
-        for (String topic : suggestions) {
-            Button topicButton = btn(topic);
-            topicButton.setOnClickListener(v -> search.setText(topic));
-            topics.addView(topicButton);
-        }
-
-        TextView count = title("اكتب موضوعاً لعرض الآيات", 15);
-        count.setTextColor(Color.LTGRAY);
+        TextView count = title(
+                "اكتب كلمة أو عبارة ثم اضغط البحث.",
+                15
+        );
         content.addView(count);
 
         LinearLayout results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results);
 
-        java.util.ArrayList<String> verses = new java.util.ArrayList<>();
-        java.util.ArrayList<Integer> surahNumbers = new java.util.ArrayList<>();
-        java.util.ArrayList<Integer> ayahNumbers = new java.util.ArrayList<>();
+        searchButton.setOnClickListener(v -> {
+            String query = input.getText().toString().trim();
+            if (query.isEmpty()) {
+                count.setText("اكتب كلمة للبحث أولًا.");
+                return;
+            }
 
-        try {
-            java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(
-                            getAssets().open("quran-simple.txt"),
-                            java.nio.charset.StandardCharsets.UTF_8
+            showBasiraResults(query, results, count);
+        });
+    }
+
+    void showBasiraJourney() {
+        currentPage = "basira";
+        base("🌌 رحلة قرآنية");
+
+        TextView heading = title("رحلة اكتشاف الموضوعات", 23);
+        heading.setTextColor(gold);
+        content.addView(heading);
+
+        TextView description = title(
+                "اختر موضوعًا، اقرأ الآيات المرتبطة بألفاظه، ثم انتقل إلى موضوع آخر. هذا مسار قراءة مقترح وليس ترتيبًا تفسيريًا.",
+                16
+        );
+        content.addView(description);
+
+        String[][] topics = basiraTopics();
+
+        for (int i = 0; i < topics.length; i++) {
+            final int index = i;
+
+            Button step = btn2(
+                    "المحطة " + (i + 1) + " • " + topics[i][0],
+                    topics[i][1]
+            );
+
+            step.setOnClickListener(v ->
+                    showBasiraTopic(
+                            topics[index][0],
+                            topics[index][2]
                     )
             );
 
+            content.addView(step);
+        }
+    }
+
+    void showBasiraResults(
+            String query,
+            LinearLayout results,
+            TextView count
+    ) {
+        results.removeAllViews();
+
+        String normalizedQuery = normalizeBasira(query);
+        java.util.ArrayList<String> terms = new java.util.ArrayList<>();
+
+        for (String part : normalizedQuery.split("[،,]+")) {
+            if (part.length() >= 3 && !terms.contains(part)) {
+                terms.add(part);
+            }
+        }
+
+        if (terms.isEmpty()) {
+            count.setText("اكتب كلمة أو عبارة أوضح.");
+            return;
+        }
+
+        int found = 0;
+
+        try {
+            java.io.BufferedReader reader =
+                    new java.io.BufferedReader(
+                            new java.io.InputStreamReader(
+                                    getAssets().open("quran-simple.txt"),
+                                    java.nio.charset.StandardCharsets.UTF_8
+                            )
+                    );
+
             String line;
+
             while ((line = reader.readLine()) != null) {
                 String[] parts = line.split("\\|", 3);
                 if (parts.length != 3) continue;
 
+                int sn;
+                int an;
+
                 try {
-                    surahNumbers.add(Integer.parseInt(parts[0]));
-                    ayahNumbers.add(Integer.parseInt(parts[1]));
-                    verses.add(parts[2]);
+                    sn = Integer.parseInt(parts[0]);
+                    an = Integer.parseInt(parts[1]);
                 } catch (NumberFormatException ignored) {
+                    continue;
                 }
+
+                if (sn < 1 || sn > surahs.length) continue;
+
+                String normalizedVerse = normalizeBasira(parts[2]);
+                boolean matched = false;
+
+                for (String term : terms) {
+                    if (normalizedVerse.contains(term)) {
+                        matched = true;
+                        break;
+                    }
+                }
+
+                if (!matched) continue;
+
+                final int selectedSurah = sn;
+                final int selectedAyah = an;
+
+                TextView item = title(
+                        "﴿ " + parts[2] + " ﴾\n\n" +
+                        "سورة " + surahs[sn - 1] +
+                        " • الآية " + an,
+                        17
+                );
+
+                item.setGravity(Gravity.RIGHT);
+                item.setPadding(18, 20, 18, 20);
+                item.setTextColor(
+                        isDarkMode ? Color.WHITE : dark
+                );
+                item.setBackground(cardBackground(
+                        isDarkMode
+                                ? Color.rgb(20,55,42)
+                                : Color.WHITE,
+                        gold, 16
+                ));
+
+                item.setOnClickListener(
+                        v -> showSurah(surahs[selectedSurah - 1], 0, selectedAyah)
+                );
+
+                results.addView(item);
+                found++;
+
+                if (found >= 80) break;
             }
+
             reader.close();
 
         } catch (Exception e) {
-            count.setText("تعذر تحميل القرآن الكريم.");
+            count.setText("تعذر تحميل نص القرآن.");
             return;
         }
 
-        search.addTextChangedListener(new android.text.TextWatcher() {
-            public void beforeTextChanged(
-                    CharSequence s, int start, int c, int a) {}
-
-            public void onTextChanged(
-                    CharSequence s, int start, int before, int c) {
-
-                results.removeAllViews();
-
-                String query = normalizeBasira(s.toString());
-
-                if (query.isEmpty()) {
-                    count.setText("اكتب موضوعاً لعرض الآيات");
-                    return;
-                }
-
-                int found = 0;
-
-                for (int i = 0; i < verses.size(); i++) {
-                    if (!normalizeBasira(verses.get(i)).contains(query)) {
-                        continue;
-                    }
-
-                    int sn = surahNumbers.get(i);
-                    int an = ayahNumbers.get(i);
-
-                    TextView item = title(
-                            "﴿ " + verses.get(i) + " ﴾\n\n" +
-                            "سورة " + surahs[sn - 1] +
-                            " • الآية " + an,
-                            17
-                    );
-
-                    item.setGravity(Gravity.RIGHT);
-                    item.setPadding(18, 20, 18, 20);
-                    item.setTextColor(
-                            isDarkMode ? Color.WHITE : dark
-                    );
-                    item.setBackground(cardBackground(
-                            isDarkMode
-                                    ? Color.rgb(20,55,42)
-                                    : Color.WHITE,
-                            gold, 16
-                    ));
-
-                    item.setOnClickListener(
-                            v -> showSurah(surahs[sn - 1])
-                    );
-
-                    results.addView(item);
-                    found++;
-
-                    if (found >= 60) break;
-                }
-
-                count.setText(
-                        found == 0
-                                ? "لم نجد آيات مطابقة لهذه الكلمة."
-                                : "عدد الآيات المعروضة: " + found
-                );
-            }
-
-            public void afterTextChanged(android.text.Editable e) {}
-        });
+        count.setText(
+                found == 0
+                        ? "لم نعثر على آيات تحتوي ألفاظ البحث."
+                        : "عدد الآيات المعروضة: " + found
+        );
     }
 
     void showAssistant() {
@@ -2646,6 +2902,10 @@ LinearLayout root, content;
     }
 
     void showSurah(String name, int startPage) {
+        showSurah(name, startPage, -1);
+    }
+
+    void showSurah(String name, int startPage, int targetAyah) {
         stopQuranAudio();
         quranAudioButton = null;
         quranAyahButton = null;
@@ -3196,6 +3456,20 @@ LinearLayout root, content;
         final int[] currentPageIndex = {
                 Math.max(0, Math.min(startPage, pages.size() - 1))
         };
+
+        if (targetAyah > 0) {
+            boolean targetPageFound = false;
+            for (int pageIndex = 0; pageIndex < pageAyahRanges.size(); pageIndex++) {
+                for (int[] range : pageAyahRanges.get(pageIndex)) {
+                    if (range[3] == targetAyah) {
+                        currentPageIndex[0] = pageIndex;
+                        targetPageFound = true;
+                        break;
+                    }
+                }
+                if (targetPageFound) break;
+            }
+        }
 
         final android.content.SharedPreferences bookmark =
                 getSharedPreferences("noor_bookmark", MODE_PRIVATE);
