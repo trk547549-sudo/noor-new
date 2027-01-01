@@ -203,6 +203,11 @@ LinearLayout root, content;
         v.setTextColor(currentPage.equals("home") || isDarkMode ? Color.WHITE : Color.BLACK);
         v.setTextSize(size);
         v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        v.setShadowLayer(dp(2), 0, dp(1),
+            currentPage.equals("home")
+                ? Color.rgb(8, 45, 32)
+                : (isDarkMode ? Color.BLACK : Color.rgb(190, 170, 110))
+        );
         v.setGravity(Gravity.CENTER);
         v.setPadding(15,25,15,25);
         return v;
@@ -224,15 +229,31 @@ LinearLayout root, content;
         b.setIncludeFontPadding(true);
         b.setPadding(8, home ? 10 : 14, 8, home ? 10 : 14);
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        GradientDrawable buttonShape;
+        int[] buttonColors;
+
         if (currentPage.equals("home")) {
-            buttonShape = cardBackground(Color.rgb(13,82,58),gold,22);
+            buttonColors = new int[] {
+                Color.rgb(12,105,73),
+                Color.rgb(7,62,47)
+            };
+        } else if (isDarkMode) {
+            buttonColors = new int[] {
+                Color.rgb(39,105,78),
+                Color.rgb(20,55,43)
+            };
         } else {
-            buttonShape = cardBackground(
-                isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
-                gold,22
-            );
+            buttonColors = new int[] {
+                Color.rgb(24,119,83),
+                Color.rgb(9,72,53)
+            };
         }
+
+        GradientDrawable buttonShape = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            buttonColors
+        );
+        buttonShape.setCornerRadius(dp(22));
+        buttonShape.setStroke(dp(1), gold);
 
         b.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(
@@ -245,11 +266,23 @@ LinearLayout root, content;
         return b;
     }
 
+    int blendCardColor(int color, int target, float ratio) {
+        int r = Math.round(Color.red(color) * (1 - ratio) + Color.red(target) * ratio);
+        int g = Math.round(Color.green(color) * (1 - ratio) + Color.green(target) * ratio);
+        int b = Math.round(Color.blue(color) * (1 - ratio) + Color.blue(target) * ratio);
+        return Color.rgb(r, g, b);
+    }
+
     GradientDrawable cardBackground(int color,int stroke,int radius) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
+        int top = blendCardColor(color, Color.WHITE, 0.07f);
+        int bottom = blendCardColor(color, Color.BLACK, 0.06f);
+
+        GradientDrawable g = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] {top, color, bottom}
+        );
         g.setCornerRadius(dp(radius));
-        g.setStroke(dp(1),stroke);
+        g.setStroke(dp(1), stroke);
         return g;
     }
 
@@ -305,7 +338,17 @@ LinearLayout root, content;
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(4, 5, 4, 5);
-        nav.setBackgroundColor(isDarkMode ? Color.rgb(13, 35, 29) : Color.WHITE);
+        GradientDrawable navBackground = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            isDarkMode
+                ? new int[] {Color.rgb(20, 48, 39), Color.rgb(10, 29, 24)}
+                : new int[] {Color.rgb(255, 255, 250), Color.rgb(239, 246, 238)}
+        );
+        navBackground.setStroke(
+            dp(1),
+            Color.argb(75, Color.red(gold), Color.green(gold), Color.blue(gold))
+        );
+        nav.setBackground(navBackground);
 
         addNavItem(nav, "🏠\nالرئيسية", "home", () -> showHome());
         addNavItem(nav, "📖\nالقرآن", "quran", () -> showQuran());
@@ -363,10 +406,22 @@ LinearLayout root, content;
         item.setTextDirection(View.TEXT_DIRECTION_RTL);
         item.setIncludeFontPadding(false);
 
-        GradientDrawable navShape = new GradientDrawable();
-        navShape.setColor(active
-            ? (isDarkMode ? Color.rgb(35, 75, 59) : Color.rgb(232, 243, 232))
-            : Color.TRANSPARENT);
+        GradientDrawable navShape;
+        if (active) {
+            navShape = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                isDarkMode
+                    ? new int[] {Color.rgb(42, 105, 76), Color.rgb(22, 65, 48)}
+                    : new int[] {Color.rgb(220, 242, 224), Color.rgb(190, 224, 199)}
+            );
+            navShape.setStroke(
+                dp(1),
+                Color.argb(190, Color.red(gold), Color.green(gold), Color.blue(gold))
+            );
+        } else {
+            navShape = new GradientDrawable();
+            navShape.setColor(Color.TRANSPARENT);
+        }
         navShape.setCornerRadius(dp(14));
 
         item.setBackground(new android.graphics.drawable.RippleDrawable(
@@ -425,7 +480,7 @@ LinearLayout root, content;
         return b;
     }
 
-    TextView homeDateCard() {
+    View homeDateCard() {
         Calendar now = Calendar.getInstance();
         int day = now.get(Calendar.DAY_OF_MONTH);
         int month = now.get(Calendar.MONTH) + 1;
@@ -444,31 +499,122 @@ LinearLayout root, content;
 
         int[] hijri = gregorianToHijri(day, month, year);
 
-        TextView card = title(
-            "📅 " + day + " " + gregorianMonths[month - 1] + " " + year +
-            "\n🌙 " + hijri[0] + " " + hijriMonths[hijri[1] - 1] +
-            " " + hijri[2] + " هـ",
-            17
-        );
-        card.setTextColor(Color.WHITE);
-        card.setPadding(16, 14, 16, 14);
-        card.setBackground(cardBackground(Color.rgb(10,65,45), gold, 20));
-        card.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        return card;
+        LinearLayout paper = new LinearLayout(this);
+        paper.setOrientation(LinearLayout.HORIZONTAL);
+        paper.setGravity(Gravity.CENTER_VERTICAL);
+        paper.setPadding(dp(14), dp(12), dp(14), dp(12));
+        paper.setBackground(cardBackground(
+            Color.rgb(249, 243, 220), gold, 20
+        ));
+        paper.setElevation(dp(3));
+
+        TextView dayNumber = new TextView(this);
+        dayNumber.setText(String.valueOf(day));
+        dayNumber.setTextColor(Color.rgb(13, 82, 58));
+        dayNumber.setTextSize(35);
+        dayNumber.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        dayNumber.setGravity(Gravity.CENTER);
+        dayNumber.setBackground(cardBackground(
+            Color.rgb(237, 226, 188), gold, 14
+        ));
+        paper.addView(dayNumber, new LinearLayout.LayoutParams(
+            dp(76), dp(76)
+        ));
+
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        details.setPadding(dp(14), 0, dp(8), 0);
+
+        TextView heading = new TextView(this);
+        heading.setText("✦ التقويم اليومي ✦");
+        heading.setTextColor(Color.rgb(139, 105, 35));
+        heading.setTextSize(14);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+
+        TextView gregorian = new TextView(this);
+        gregorian.setText(gregorianMonths[month - 1] + " " + year);
+        gregorian.setTextColor(Color.rgb(30, 65, 48));
+        gregorian.setTextSize(17);
+        gregorian.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+
+        TextView hijriDate = new TextView(this);
+        hijriDate.setText("🌙 " + hijri[0] + " " +
+            hijriMonths[hijri[1] - 1] + " " + hijri[2] + " هـ");
+        hijriDate.setTextColor(Color.rgb(105, 83, 43));
+        hijriDate.setTextSize(15);
+        hijriDate.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+
+        details.addView(heading);
+        details.addView(gregorian);
+        details.addView(hijriDate);
+
+        paper.addView(details, new LinearLayout.LayoutParams(
+            0, -2, 1
+        ));
+
+        LinearLayout.LayoutParams params =
+            new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(3), 0, dp(7));
+        paper.setLayoutParams(params);
+        return paper;
     }
 
-    TextView homePrayerCard() {
-        TextView card = title(
-            "🕌 مواقيت الصلاة\nجاري تحميل المواقيت...",
-            17
-        );
-        card.setTextColor(Color.WHITE);
-        card.setPadding(16, 18, 16, 18);
-        card.setBackground(cardBackground(Color.rgb(10,65,45), gold, 20));
-        card.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+    TextView prayerTile(String name, String time, boolean next) {
+        TextView tile = new TextView(this);
+        tile.setText("✦ " + name + "\n" + time);
+        tile.setTextColor(next ? Color.rgb(255, 239, 183) : Color.WHITE);
+        tile.setTextSize(16);
+        tile.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(5), dp(9), dp(5), dp(9));
+        tile.setLineSpacing(dp(3), 1.0f);
+        tile.setBackground(cardBackground(
+            next ? Color.rgb(40, 105, 73) : Color.rgb(17, 76, 55),
+            next ? gold : Color.rgb(91, 139, 103),
+            13
+        ));
+        return tile;
+    }
+
+    View homePrayerCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+        card.setBackground(cardBackground(
+            Color.rgb(10, 65, 45), gold, 20
+        ));
+        card.setElevation(dp(3));
         card.setOnClickListener(v -> showPrayer());
 
+        TextView heading = new TextView(this);
+        heading.setText("🕌  مواقيت الصلاة");
+        heading.setTextColor(gold);
+        heading.setTextSize(20);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0, dp(2), 0, dp(10));
+        card.addView(heading);
+
+        TextView loading = new TextView(this);
+        loading.setText("جاري تحميل مواقيت الصلاة...");
+        loading.setTextColor(Color.WHITE);
+        loading.setTextSize(15);
+        loading.setGravity(Gravity.CENTER);
+        loading.setPadding(0, dp(12), 0, dp(12));
+        card.addView(loading);
+
+        TextView nextLabel = new TextView(this);
+        nextLabel.setText("⏳  الصلاة القادمة: جاري التحديد");
+        nextLabel.setTextColor(gold);
+        nextLabel.setTextSize(16);
+        nextLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        nextLabel.setGravity(Gravity.CENTER);
+        nextLabel.setPadding(0, dp(10), 0, dp(2));
+        card.addView(nextLabel);
+
         new Thread(() -> {
+            HttpURLConnection connection = null;
             try {
                 String city = "Sanaa";
                 String country = "Yemen";
@@ -526,8 +672,7 @@ LinearLayout root, content;
                     "&country=" + URLEncoder.encode(country, "UTF-8")
                 );
 
-                HttpURLConnection connection =
-                    (HttpURLConnection) url.openConnection();
+                connection = (HttpURLConnection) url.openConnection();
                 connection.setConnectTimeout(10000);
                 connection.setReadTimeout(10000);
 
@@ -538,7 +683,6 @@ LinearLayout root, content;
                 while ((line = reader.readLine()) != null)
                     response.append(line);
                 reader.close();
-                connection.disconnect();
 
                 JSONObject timings = new JSONObject(response.toString())
                     .getJSONObject("data").getJSONObject("timings");
@@ -552,7 +696,8 @@ LinearLayout root, content;
                     "Asr", "Maghrib", "Isha"
                 };
 
-                StringBuilder result = new StringBuilder("🕌 مواقيت الصلاة");
+                String[] times = new String[keys.length];
+
                 for (int i = 0; i < keys.length; i++) {
                     String[] parts = timings.getString(keys[i]).split(":");
                     int hour = Integer.parseInt(parts[0]);
@@ -561,10 +706,10 @@ LinearLayout root, content;
                     int hour12 = hour % 12;
                     if (hour12 == 0) hour12 = 12;
 
-                    result.append("\n").append(names[i]).append("  ")
-                        .append(String.format(
-                            Locale.getDefault(), "%02d:%02d %s",
-                            hour12, minute, period));
+                    times[i] = String.format(
+                        Locale.getDefault(), "%02d:%02d %s",
+                        hour12, minute, period
+                    );
                 }
 
                 String next = "الفجر";
@@ -575,6 +720,7 @@ LinearLayout root, content;
                     "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"
                 };
                 Calendar now = Calendar.getInstance();
+                boolean foundNext = false;
 
                 for (int i = 0; i < nextKeys.length; i++) {
                     String[] parts = timings.getString(nextKeys[i]).split(":");
@@ -584,30 +730,64 @@ LinearLayout root, content;
                     target.set(Calendar.MINUTE,
                         Integer.parseInt(parts[1]));
                     target.set(Calendar.SECOND, 0);
+                    target.set(Calendar.MILLISECOND, 0);
+
                     if (target.after(now)) {
                         next = nextNames[i];
+                        foundNext = true;
                         break;
                     }
                 }
 
-                result.append("\n⏳ الصلاة القادمة: ").append(next);
+                if (!foundNext) next = "الفجر غدًا";
 
-                String finalResult = result.toString();
+                String finalNext = next;
                 runOnUiThread(() -> {
-                    if (card.getParent() != null)
-                        card.setText(finalResult);
+                    if (card.getParent() == null) return;
+
+                    card.removeView(loading);
+
+                    LinearLayout row = null;
+                    for (int i = 0; i < names.length; i++) {
+                        if (i % 2 == 0) {
+                            row = new LinearLayout(this);
+                            row.setOrientation(LinearLayout.HORIZONTAL);
+                            LinearLayout.LayoutParams rowParams =
+                                new LinearLayout.LayoutParams(-1, -2);
+                            rowParams.setMargins(0, 0, 0, dp(7));
+                            card.addView(row, card.indexOfChild(nextLabel), rowParams);
+                        }
+
+                        boolean isNext = finalNext.equals("الفجر غدًا")
+                            ? names[i].equals("الفجر")
+                            : names[i].equals(finalNext);
+                        TextView tile = prayerTile(
+                            names[i], times[i], isNext
+                        );
+                        LinearLayout.LayoutParams tileParams =
+                            new LinearLayout.LayoutParams(0, -2, 1);
+                        tileParams.setMargins(dp(3), 0, dp(3), 0);
+                        row.addView(tile, tileParams);
+                    }
+
+                    nextLabel.setText("⏳  الصلاة القادمة: " + finalNext);
                 });
 
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    if (card.getParent() != null)
-                        card.setText(
-                            "🕌 مواقيت الصلاة\nتعذر التحميل حالياً" +
-                            "\nاضغط لفتح صفحة الصلاة");
+                    if (card.getParent() == null) return;
+                    loading.setText("تعذر تحميل المواقيت حاليًا");
+                    nextLabel.setText("اضغط هنا لفتح صفحة الصلاة");
                 });
+            } finally {
+                if (connection != null) connection.disconnect();
             }
         }).start();
 
+        LinearLayout.LayoutParams params =
+            new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(3), 0, dp(7));
+        card.setLayoutParams(params);
         return card;
     }
 
@@ -2677,7 +2857,21 @@ LinearLayout root, content;
         t.setTextColor(gold);
         t.setGravity(Gravity.RIGHT);
         t.setPadding(12,22,12,7);
+
+        android.graphics.drawable.GradientDrawable underline =
+            new android.graphics.drawable.GradientDrawable();
+        underline.setColor(gold);
+        underline.setCornerRadius(dp(2));
+
+        View line = new View(this);
+        line.setBackground(underline);
+        LinearLayout.LayoutParams lineParams =
+            new LinearLayout.LayoutParams(dp(38), dp(2));
+        lineParams.gravity = Gravity.RIGHT;
+        lineParams.setMargins(dp(12), 0, dp(12), dp(5));
+
         content.addView(t);
+        content.addView(line, lineParams);
     }
 
 
