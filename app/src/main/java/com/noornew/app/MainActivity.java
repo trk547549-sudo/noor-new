@@ -220,9 +220,9 @@ LinearLayout root, content;
         b.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         b.setSingleLine(false);
         b.setMaxLines(3);
-        b.setMinHeight(130);
+        b.setMinHeight(home ? 100 : 130);
         b.setIncludeFontPadding(true);
-        b.setPadding(10,14,10,14);
+        b.setPadding(8, home ? 10 : 14, 8, home ? 10 : 14);
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         if (currentPage.equals("home")) {
             b.setBackground(cardBackground(Color.rgb(13,82,58),gold,22));
@@ -389,6 +389,192 @@ LinearLayout root, content;
         return b;
     }
 
+    TextView homeDateCard() {
+        Calendar now = Calendar.getInstance();
+        int day = now.get(Calendar.DAY_OF_MONTH);
+        int month = now.get(Calendar.MONTH) + 1;
+        int year = now.get(Calendar.YEAR);
+
+        String[] gregorianMonths = {
+            "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+        };
+
+        String[] hijriMonths = {
+            "محرم", "صفر", "ربيع الأول", "ربيع الآخر",
+            "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان",
+            "رمضان", "شوال", "ذو القعدة", "ذو الحجة"
+        };
+
+        int[] hijri = gregorianToHijri(day, month, year);
+
+        TextView card = title(
+            "📅 " + day + " " + gregorianMonths[month - 1] + " " + year +
+            "\n🌙 " + hijri[0] + " " + hijriMonths[hijri[1] - 1] +
+            " " + hijri[2] + " هـ",
+            17
+        );
+        card.setTextColor(Color.WHITE);
+        card.setPadding(16, 14, 16, 14);
+        card.setBackground(cardBackground(Color.rgb(10,65,45), gold, 20));
+        card.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        return card;
+    }
+
+    TextView homePrayerCard() {
+        TextView card = title(
+            "🕌 مواقيت الصلاة\nجاري تحميل المواقيت...",
+            17
+        );
+        card.setTextColor(Color.WHITE);
+        card.setPadding(16, 18, 16, 18);
+        card.setBackground(cardBackground(Color.rgb(10,65,45), gold, 20));
+        card.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        card.setOnClickListener(v -> showPrayer());
+
+        new Thread(() -> {
+            try {
+                String city = "Sanaa";
+                String country = "Yemen";
+
+                boolean fine = checkSelfPermission(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+                boolean coarse = checkSelfPermission(
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+                if (fine || coarse) {
+                    try {
+                        LocationManager lm =
+                            (LocationManager) getSystemService(LOCATION_SERVICE);
+                        Location location = null;
+
+                        if (fine) {
+                            location = lm.getLastKnownLocation(
+                                LocationManager.GPS_PROVIDER);
+                        }
+                        if (location == null) {
+                            location = lm.getLastKnownLocation(
+                                LocationManager.NETWORK_PROVIDER);
+                        }
+
+                        if (location != null) {
+                            android.location.Geocoder geocoder =
+                                new android.location.Geocoder(
+                                    this, Locale.getDefault());
+                            List<android.location.Address> addresses =
+                                geocoder.getFromLocation(
+                                    location.getLatitude(),
+                                    location.getLongitude(), 1);
+
+                            if (addresses != null && !addresses.isEmpty()) {
+                                android.location.Address a = addresses.get(0);
+                                if (a.getLocality() != null)
+                                    city = a.getLocality();
+                                if (a.getCountryName() != null)
+                                    country = a.getCountryName();
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                String date = new java.text.SimpleDateFormat(
+                    "dd-MM-yyyy", Locale.US
+                ).format(new java.util.Date());
+
+                URL url = new URL(
+                    "https://api.aladhan.com/v1/timingsByCity/" + date +
+                    "?city=" + URLEncoder.encode(city, "UTF-8") +
+                    "&country=" + URLEncoder.encode(country, "UTF-8")
+                );
+
+                HttpURLConnection connection =
+                    (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(10000);
+
+                BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream()));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null)
+                    response.append(line);
+                reader.close();
+                connection.disconnect();
+
+                JSONObject timings = new JSONObject(response.toString())
+                    .getJSONObject("data").getJSONObject("timings");
+
+                String[] names = {
+                    "الفجر", "الشروق", "الظهر",
+                    "العصر", "المغرب", "العشاء"
+                };
+                String[] keys = {
+                    "Fajr", "Sunrise", "Dhuhr",
+                    "Asr", "Maghrib", "Isha"
+                };
+
+                StringBuilder result = new StringBuilder("🕌 مواقيت الصلاة");
+                for (int i = 0; i < keys.length; i++) {
+                    String[] parts = timings.getString(keys[i]).split(":");
+                    int hour = Integer.parseInt(parts[0]);
+                    int minute = Integer.parseInt(parts[1]);
+                    String period = hour >= 12 ? "م" : "ص";
+                    int hour12 = hour % 12;
+                    if (hour12 == 0) hour12 = 12;
+
+                    result.append("\n").append(names[i]).append("  ")
+                        .append(String.format(
+                            Locale.getDefault(), "%02d:%02d %s",
+                            hour12, minute, period));
+                }
+
+                String next = "الفجر";
+                String[] nextNames = {
+                    "الفجر", "الظهر", "العصر", "المغرب", "العشاء"
+                };
+                String[] nextKeys = {
+                    "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"
+                };
+                Calendar now = Calendar.getInstance();
+
+                for (int i = 0; i < nextKeys.length; i++) {
+                    String[] parts = timings.getString(nextKeys[i]).split(":");
+                    Calendar target = Calendar.getInstance();
+                    target.set(Calendar.HOUR_OF_DAY,
+                        Integer.parseInt(parts[0]));
+                    target.set(Calendar.MINUTE,
+                        Integer.parseInt(parts[1]));
+                    target.set(Calendar.SECOND, 0);
+                    if (target.after(now)) {
+                        next = nextNames[i];
+                        break;
+                    }
+                }
+
+                result.append("\n⏳ الصلاة القادمة: ").append(next);
+
+                String finalResult = result.toString();
+                runOnUiThread(() -> {
+                    if (card.getParent() != null)
+                        card.setText(finalResult);
+                });
+
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (card.getParent() != null)
+                        card.setText(
+                            "🕌 مواقيت الصلاة\nتعذر التحميل حالياً" +
+                            "\nاضغط لفتح صفحة الصلاة");
+                });
+            }
+        }).start();
+
+        return card;
+    }
+
     void showHome() {
         currentPage = "home";
         base("🌙 نور الهدى");
@@ -406,6 +592,9 @@ LinearLayout root, content;
         sub.setPadding(10,0,10,14);
         content.addView(sub);
 
+        content.addView(homeDateCard());
+        content.addView(homePrayerCard());
+
         TextView welcome = title(
             "السلام عليكم ورحمة الله وبركاته\n\n" +
             "﴿ وَاذْكُر رَّبَّكَ إِذَا نَسِيتَ ﴾\n\n" +
@@ -417,6 +606,7 @@ LinearLayout root, content;
         welcome.setBackground(
             cardBackground(Color.rgb(10,65,45), gold, 24)
         );
+        welcome.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         content.addView(welcome);
 
         Button assistant = btn2(
@@ -2436,7 +2626,7 @@ LinearLayout root, content;
 
         LinearLayout.LayoutParams lp =
             new LinearLayout.LayoutParams(0,-2,1);
-        lp.setMargins(7,7,7,7);
+        lp.setMargins(4,5,4,5);
 
         left.setLayoutParams(new LinearLayout.LayoutParams(lp));
         right.setLayoutParams(new LinearLayout.LayoutParams(lp));
