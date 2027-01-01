@@ -224,22 +224,32 @@ LinearLayout root, content;
         b.setIncludeFontPadding(true);
         b.setPadding(8, home ? 10 : 14, 8, home ? 10 : 14);
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        GradientDrawable buttonShape;
         if (currentPage.equals("home")) {
-            b.setBackground(cardBackground(Color.rgb(13,82,58),gold,22));
+            buttonShape = cardBackground(Color.rgb(13,82,58),gold,22);
         } else {
-            b.setBackground(cardBackground(
+            buttonShape = cardBackground(
                 isDarkMode ? Color.rgb(30,42,37) : Color.WHITE,
                 gold,22
-            ));
+            );
         }
+
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                Color.argb(45,255,255,255)
+            ),
+            buttonShape,
+            null
+        ));
+        b.setElevation(dp(3));
         return b;
     }
 
     GradientDrawable cardBackground(int color,int stroke,int radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(radius);
-        g.setStroke(2,stroke);
+        g.setCornerRadius(dp(radius));
+        g.setStroke(dp(1),stroke);
         return g;
     }
 
@@ -350,9 +360,29 @@ LinearLayout root, content;
             ));
 
         item.setTextColor(active ? gold : (isDarkMode ? Color.LTGRAY : dark));
+        item.setTextDirection(View.TEXT_DIRECTION_RTL);
+        item.setIncludeFontPadding(false);
+
+        GradientDrawable navShape = new GradientDrawable();
+        navShape.setColor(active
+            ? (isDarkMode ? Color.rgb(35, 75, 59) : Color.rgb(232, 243, 232))
+            : Color.TRANSPARENT);
+        navShape.setCornerRadius(dp(14));
+
+        item.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                Color.argb(35, gold >> 16 & 0xff, gold >> 8 & 0xff, gold & 0xff)
+            ),
+            navShape,
+            null
+        ));
+
         item.setOnClickListener(v -> action.run());
 
-        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+        LinearLayout.LayoutParams navParams =
+            new LinearLayout.LayoutParams(0, -1, 1);
+        navParams.setMargins(dp(2), dp(2), dp(2), dp(2));
+        nav.addView(item, navParams);
     }
 
     Button btn2(String main, String sub) {
@@ -370,7 +400,13 @@ LinearLayout root, content;
         );
 
         sp.setSpan(
-            new android.text.style.RelativeSizeSpan(0.62f),
+            new android.text.style.RelativeSizeSpan(0.72f),
+            startSub, sp.length(),
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        );
+
+        sp.setSpan(
+            new android.text.style.StyleSpan(android.graphics.Typeface.NORMAL),
             startSub, sp.length(),
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         );
@@ -385,7 +421,7 @@ LinearLayout root, content;
 
         b.setText(sp);
         b.setGravity(android.view.Gravity.CENTER);
-        b.setLineSpacing(2, 1.0f);
+        b.setLineSpacing(3, 1.0f);
         return b;
     }
 
