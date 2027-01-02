@@ -808,8 +808,6 @@ LinearLayout root, content;
         sub.setPadding(10,0,10,14);
         content.addView(sub);
 
-        content.addView(homeDateCard());
-        content.addView(homePrayerCard());
 
         TextView welcome = title(
             "السلام عليكم ورحمة الله وبركاته\n\n" +
@@ -4903,19 +4901,18 @@ LinearLayout root, content;
         int day = now.get(Calendar.DAY_OF_MONTH);
         int month = now.get(Calendar.MONTH) + 1;
         int year = now.get(Calendar.YEAR);
-
         int hour = now.get(Calendar.HOUR_OF_DAY);
         int minute = now.get(Calendar.MINUTE);
+
+        String[] weekdays = {
+            "", "الأحد", "الاثنين", "الثلاثاء",
+            "الأربعاء", "الخميس", "الجمعة", "السبت"
+        };
 
         String[] gregorianMonths = {
             "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
             "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
         };
-
-        String gregorianDate =
-            day + " " + gregorianMonths[month - 1] + " " + year;
-
-        int[] hijri = gregorianToHijri(day, month, year);
 
         String[] hijriMonths = {
             "محرم", "صفر", "ربيع الأول", "ربيع الآخر",
@@ -4923,34 +4920,166 @@ LinearLayout root, content;
             "رمضان", "شوال", "ذو القعدة", "ذو الحجة"
         };
 
-        String hijriDate =
-            hijri[0] + " " + hijriMonths[hijri[1] - 1] + " " + hijri[2] + " هـ";
+        int[] hijri = gregorianToHijri(day, month, year);
 
-        TextView titleView = title("🌙 التاريخ الهجري", 26);
-        titleView.setGravity(Gravity.CENTER);
-        content.addView(titleView);
-
-        TextView phoneInfo = title(
-            "📱 التاريخ حسب الهاتف\n" +
-            "📅 " + gregorianDate + "\n" +
-            String.format(Locale.getDefault(), "⏰ %02d:%02d", hour, minute),
-            20
+        String weekday = weekdays[now.get(Calendar.DAY_OF_WEEK)];
+        String gregorianISO = String.format(
+            Locale.US, "%04d-%02d-%02d", year, month, day
         );
-        phoneInfo.setGravity(Gravity.CENTER);
-        content.addView(phoneInfo);
-
-        TextView hijriView = title(
-            "🕌 " + hijriDate,
-            25
+        String hijriISO = String.format(
+            Locale.US, "%04d-%02d-%02d", hijri[2], hijri[1], hijri[0]
         );
-        hijriView.setGravity(Gravity.CENTER);
-        content.addView(hijriView);
 
-        TextView note = title(
-            "🔄 يتم أخذ التاريخ والوقت من جهازك مباشرة عند فتح هذه الصفحة.",
-            16
+        int mainText = isDarkMode ? Color.WHITE : Color.rgb(38, 55, 45);
+        int mutedText = isDarkMode
+            ? Color.rgb(190, 205, 195)
+            : Color.rgb(120, 116, 101);
+        int green = isDarkMode
+            ? Color.rgb(112, 190, 145)
+            : Color.rgb(17, 105, 72);
+
+        TextView weekdayView = new TextView(this);
+        weekdayView.setText(weekday);
+        weekdayView.setTextColor(gold);
+        weekdayView.setTextSize(25);
+        weekdayView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        weekdayView.setGravity(Gravity.CENTER);
+        weekdayView.setPadding(8, dp(20), 8, dp(8));
+        content.addView(weekdayView);
+
+        TextView caption = new TextView(this);
+        caption.setText("التاريخ حسب التقويمين");
+        caption.setTextColor(mutedText);
+        caption.setTextSize(15);
+        caption.setGravity(Gravity.CENTER);
+        caption.setPadding(8, 0, 8, dp(18));
+        content.addView(caption);
+
+        LinearLayout calendarCard = new LinearLayout(this);
+        calendarCard.setOrientation(LinearLayout.VERTICAL);
+        calendarCard.setGravity(Gravity.CENTER);
+        calendarCard.setPadding(dp(12), dp(22), dp(12), dp(22));
+        calendarCard.setBackground(cardBackground(
+            isDarkMode ? Color.rgb(28, 43, 36) : Color.rgb(255, 253, 244),
+            gold, 24
+        ));
+        calendarCard.setElevation(dp(4));
+
+        LinearLayout datesRow = new LinearLayout(this);
+        datesRow.setOrientation(LinearLayout.HORIZONTAL);
+        datesRow.setGravity(Gravity.CENTER);
+        datesRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+
+        LinearLayout gregorianColumn = new LinearLayout(this);
+        gregorianColumn.setOrientation(LinearLayout.VERTICAL);
+        gregorianColumn.setGravity(Gravity.CENTER);
+        gregorianColumn.setPadding(dp(4), dp(12), dp(4), dp(12));
+
+        TextView gregorianLabel = new TextView(this);
+        gregorianLabel.setText("الميلادي");
+        gregorianLabel.setTextColor(gold);
+        gregorianLabel.setTextSize(17);
+        gregorianLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        gregorianLabel.setGravity(Gravity.CENTER);
+        gregorianColumn.addView(gregorianLabel);
+
+        TextView gregorianNumber = new TextView(this);
+        gregorianNumber.setText(String.valueOf(day));
+        gregorianNumber.setTextColor(green);
+        gregorianNumber.setTextSize(54);
+        gregorianNumber.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        gregorianNumber.setGravity(Gravity.CENTER);
+        gregorianNumber.setPadding(0, dp(8), 0, dp(2));
+        gregorianColumn.addView(gregorianNumber);
+
+        TextView gregorianMonth = new TextView(this);
+        gregorianMonth.setText(gregorianMonths[month - 1] + " " + year);
+        gregorianMonth.setTextColor(mainText);
+        gregorianMonth.setTextSize(17);
+        gregorianMonth.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        gregorianMonth.setGravity(Gravity.CENTER);
+        gregorianColumn.addView(gregorianMonth);
+
+        TextView gregorianFull = new TextView(this);
+        gregorianFull.setText(gregorianISO);
+        gregorianFull.setTextColor(mutedText);
+        gregorianFull.setTextSize(12);
+        gregorianFull.setGravity(Gravity.CENTER);
+        gregorianFull.setPadding(0, dp(12), 0, 0);
+        gregorianColumn.addView(gregorianFull);
+
+        View divider = new View(this);
+        GradientDrawable dividerShape = new GradientDrawable();
+        dividerShape.setColor(gold);
+        dividerShape.setCornerRadius(dp(3));
+        divider.setBackground(dividerShape);
+
+        LinearLayout hijriColumn = new LinearLayout(this);
+        hijriColumn.setOrientation(LinearLayout.VERTICAL);
+        hijriColumn.setGravity(Gravity.CENTER);
+        hijriColumn.setPadding(dp(4), dp(12), dp(4), dp(12));
+
+        TextView hijriLabel = new TextView(this);
+        hijriLabel.setText("الهجري");
+        hijriLabel.setTextColor(gold);
+        hijriLabel.setTextSize(17);
+        hijriLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        hijriLabel.setGravity(Gravity.CENTER);
+        hijriColumn.addView(hijriLabel);
+
+        TextView hijriNumber = new TextView(this);
+        hijriNumber.setText(String.valueOf(hijri[0]));
+        hijriNumber.setTextColor(green);
+        hijriNumber.setTextSize(54);
+        hijriNumber.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        hijriNumber.setGravity(Gravity.CENTER);
+        hijriNumber.setPadding(0, dp(8), 0, dp(2));
+        hijriColumn.addView(hijriNumber);
+
+        TextView hijriMonth = new TextView(this);
+        hijriMonth.setText(hijriMonths[hijri[1] - 1] + " " + hijri[2] + " هـ");
+        hijriMonth.setTextColor(mainText);
+        hijriMonth.setTextSize(17);
+        hijriMonth.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        hijriMonth.setGravity(Gravity.CENTER);
+        hijriColumn.addView(hijriMonth);
+
+        TextView hijriFull = new TextView(this);
+        hijriFull.setText(hijriISO);
+        hijriFull.setTextColor(mutedText);
+        hijriFull.setTextSize(12);
+        hijriFull.setGravity(Gravity.CENTER);
+        hijriFull.setPadding(0, dp(12), 0, 0);
+        hijriColumn.addView(hijriFull);
+
+        datesRow.addView(gregorianColumn,
+            new LinearLayout.LayoutParams(0, -2, 1));
+        datesRow.addView(divider,
+            new LinearLayout.LayoutParams(dp(2), dp(155)));
+        datesRow.addView(hijriColumn,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        calendarCard.addView(datesRow);
+        content.addView(calendarCard,
+            new LinearLayout.LayoutParams(-1, -2));
+
+        TextView timeInfo = new TextView(this);
+        timeInfo.setText(
+            "⏰ الوقت الآن  " +
+            String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
         );
+        timeInfo.setTextColor(mutedText);
+        timeInfo.setTextSize(15);
+        timeInfo.setGravity(Gravity.CENTER);
+        timeInfo.setPadding(8, dp(22), 8, dp(8));
+        content.addView(timeInfo);
+
+        TextView note = new TextView(this);
+        note.setText("يُعرض التاريخ وفق تقويم جهازك عند فتح هذه الصفحة.");
+        note.setTextColor(mutedText);
+        note.setTextSize(13);
         note.setGravity(Gravity.CENTER);
+        note.setPadding(dp(12), dp(8), dp(12), dp(18));
         content.addView(note);
     }
 
@@ -5474,18 +5603,120 @@ void showTasbeeh() {
                 final String[] nextKeys = {
                     "Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"
                 };
-            runOnUiThread(() -> {
+                runOnUiThread(() -> {
                     content.removeAllViews();
 
-                    // الصلاة القادمة والعد التنازلي
-                    TextView nextPrayerView = title("⏳ الصلاة القادمة: حساب...", 20);
-                    nextPrayerView.setTextColor(Color.WHITE);
-                    nextPrayerView.setGravity(Gravity.CENTER);
-                    nextPrayerView.setPadding(15, 20, 15, 20);
-                    nextPrayerView.setBackground(
-                        cardBackground(Color.rgb(15,27,31), gold, 18)
+                    int textColor = isDarkMode
+                        ? Color.WHITE : Color.rgb(28, 48, 38);
+                    int mutedColor = isDarkMode
+                        ? Color.rgb(190, 205, 195)
+                        : Color.rgb(110, 115, 101);
+
+                    // رأس الصفحة بطابع إسلامي
+                    LinearLayout hero = new LinearLayout(this);
+                    hero.setOrientation(LinearLayout.VERTICAL);
+                    hero.setGravity(Gravity.CENTER);
+                    hero.setPadding(dp(12), dp(18), dp(12), dp(18));
+
+                    GradientDrawable heroBg = new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[] {
+                            Color.rgb(15, 91, 65),
+                            Color.rgb(7, 48, 37)
+                        }
                     );
-                    content.addView(nextPrayerView);
+                    heroBg.setCornerRadius(dp(22));
+                    heroBg.setStroke(dp(1), gold);
+                    hero.setBackground(heroBg);
+                    hero.setElevation(dp(4));
+
+                    TextView mosque = new TextView(this);
+                    mosque.setText("🕌");
+                    mosque.setTextSize(38);
+                    mosque.setGravity(Gravity.CENTER);
+                    hero.addView(mosque);
+
+                    TextView heroTitle = new TextView(this);
+                    heroTitle.setText("مواقيت الصلاة");
+                    heroTitle.setTextColor(Color.WHITE);
+                    heroTitle.setTextSize(23);
+                    heroTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                    heroTitle.setGravity(Gravity.CENTER);
+                    hero.addView(heroTitle);
+
+                    TextView heroSubtitle = new TextView(this);
+                    heroSubtitle.setText("مواقيت يومك • الطمأنينة في وقتها");
+                    heroSubtitle.setTextColor(Color.rgb(235, 215, 165));
+                    heroSubtitle.setTextSize(13);
+                    heroSubtitle.setGravity(Gravity.CENTER);
+                    heroSubtitle.setPadding(0, dp(5), 0, 0);
+                    hero.addView(heroSubtitle);
+
+                    LinearLayout.LayoutParams heroLp =
+                        new LinearLayout.LayoutParams(-1, -2);
+                    heroLp.setMargins(dp(3), dp(5), dp(3), dp(12));
+                    content.addView(hero, heroLp);
+
+                    // تحديد الصلاة القادمة لتمييز بطاقتها
+                    int nextPrayerPosition = 0;
+                    Calendar checkNow = Calendar.getInstance();
+
+                    for (int i = 0; i < nextKeys.length; i++) {
+                        try {
+                            String[] parts =
+                                timings.optString(nextKeys[i]).split(":");
+
+                            Calendar candidate = Calendar.getInstance();
+                            candidate.set(Calendar.HOUR_OF_DAY,
+                                Integer.parseInt(parts[0]));
+                            candidate.set(Calendar.MINUTE,
+                                Integer.parseInt(parts[1]));
+                            candidate.set(Calendar.SECOND, 0);
+                            candidate.set(Calendar.MILLISECOND, 0);
+
+                            if (candidate.after(checkNow)) {
+                                nextPrayerPosition = (i == 0) ? 0 : i + 1;
+                                break;
+                            }
+                        } catch (Exception ignored) {}
+                    }
+
+                    // بطاقة الصلاة القادمة والعد التنازلي
+                    LinearLayout nextCard = new LinearLayout(this);
+                    nextCard.setOrientation(LinearLayout.VERTICAL);
+                    nextCard.setGravity(Gravity.CENTER);
+                    nextCard.setPadding(dp(12), dp(15), dp(12), dp(15));
+
+                    GradientDrawable nextBg = new GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        new int[] {
+                            Color.rgb(18, 112, 76),
+                            Color.rgb(5, 55, 40)
+                        }
+                    );
+                    nextBg.setCornerRadius(dp(22));
+                    nextBg.setStroke(dp(2), gold);
+                    nextCard.setBackground(nextBg);
+                    nextCard.setElevation(dp(5));
+
+                    TextView nextPrayerView = new TextView(this);
+                    nextPrayerView.setText("⏳ الصلاة القادمة: حساب...");
+                    nextPrayerView.setTextColor(Color.WHITE);
+                    nextPrayerView.setTextSize(20);
+                    nextPrayerView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                    nextPrayerView.setGravity(Gravity.CENTER);
+                    nextPrayerView.setPadding(dp(5), dp(5), dp(5), dp(5));
+                    nextCard.addView(nextPrayerView);
+
+                    LinearLayout.LayoutParams nextLp =
+                        new LinearLayout.LayoutParams(-1, -2);
+                    nextLp.setMargins(dp(3), 0, dp(3), dp(14));
+                    content.addView(nextCard, nextLp);
+
+                    final GradientDrawable[] prayerBackgrounds =
+                        new GradientDrawable[6];
+                    final TextView[] prayerNameViews = new TextView[6];
+                    final TextView[] prayerTimeViews = new TextView[6];
 
                     final android.os.Handler countdownHandler =
                         new android.os.Handler(android.os.Looper.getMainLooper());
@@ -5497,6 +5728,7 @@ void showTasbeeh() {
                                 Calendar now = Calendar.getInstance();
                                 Calendar target = null;
                                 String nextName = null;
+                                int currentNextPosition = 0;
 
                                 for (int i = 0; i < nextKeys.length; i++) {
                                     String value = timings.optString(nextKeys[i]);
@@ -5513,6 +5745,8 @@ void showTasbeeh() {
                                     if (candidate.after(now)) {
                                         target = candidate;
                                         nextName = nextNames[i];
+                                        currentNextPosition =
+                                            (i == 0) ? 0 : i + 1;
                                         break;
                                     }
                                 }
@@ -5531,6 +5765,49 @@ void showTasbeeh() {
                                     target.add(Calendar.DAY_OF_YEAR, 1);
 
                                     nextName = "الفجر";
+                                    currentNextPosition = 0;
+                                }
+
+                                // تحديث البطاقة المميزة مع الصلاة القادمة
+                                for (int j = 0; j < 6; j++) {
+                                    boolean active = j == currentNextPosition;
+
+                                    prayerBackgrounds[j].setColors(
+                                        active
+                                            ? new int[] {
+                                                Color.rgb(27, 135, 88),
+                                                Color.rgb(8, 73, 51)
+                                            }
+                                            : (isDarkMode
+                                                ? new int[] {
+                                                    Color.rgb(34, 65, 49),
+                                                    Color.rgb(18, 39, 31)
+                                                }
+                                                : new int[] {
+                                                    Color.rgb(255, 253, 244),
+                                                    Color.rgb(239, 235, 214)
+                                                })
+                                    );
+
+                                    prayerBackgrounds[j].setStroke(
+                                        dp(active ? 2 : 1), gold
+                                    );
+
+                                    prayerNameViews[j].setText(
+                                        (active ? "✦ " : "") + names[j]
+                                    );
+
+                                    prayerNameViews[j].setTextColor(
+                                        active || isDarkMode
+                                            ? Color.WHITE
+                                            : Color.rgb(18, 91, 62)
+                                    );
+
+                                    prayerTimeViews[j].setTextColor(
+                                        active || isDarkMode
+                                            ? Color.WHITE
+                                            : Color.rgb(40, 52, 43)
+                                    );
                                 }
 
                                 long diff =
@@ -5542,8 +5819,8 @@ void showTasbeeh() {
                                 long seconds = (diff / 1000) % 60;
 
                                 nextPrayerView.setText(
-                                    "⏳ الصلاة القادمة: " + nextName +
-                                    "\nمتبقي: " +
+                                    "الصلاة القادمة: " + nextName +
+                                    "\n⏳ متبقي " +
                                     String.format(
                                         java.util.Locale.getDefault(),
                                         "%02d:%02d:%02d",
@@ -5561,101 +5838,173 @@ void showTasbeeh() {
                         }
                     };
 
-                    countdownHandler.post(countdownRunnable);
 
-                    // جدولة الأذان للصلوات الخمس
+                    // جدولة الأذان للصلوات الخمس كما كانت
                     scheduleAdhan("الفجر", timings.optString("Fajr"));
                     scheduleAdhan("الظهر", timings.optString("Dhuhr"));
                     scheduleAdhan("العصر", timings.optString("Asr"));
                     scheduleAdhan("المغرب", timings.optString("Maghrib"));
                     scheduleAdhan("العشاء", timings.optString("Isha"));
 
-                    for (int i = 0; i < names.length; i++) {
-                        TextView t = new TextView(this);
+                    // بطاقات الصلوات الست
+                    for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+                        LinearLayout row = new LinearLayout(this);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.setGravity(Gravity.CENTER);
+                        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-                        try {
-                            String value =
-                                timings.getString(keys[i]);
+                        for (int col = 0; col < 3; col++) {
+                            final int i = rowIndex * 3 + col;
+                            boolean isNext = i == nextPrayerPosition;
 
-                            String[] parts = value.split(":");
-
-                            int hour =
-                                Integer.parseInt(parts[0]);
-
-                            int minute =
-                                Integer.parseInt(parts[1]);
-
-                            String period =
-                                hour >= 12 ? "م" : "ص";
-
-                            int hour12 = hour % 12;
-
-                            if (hour12 == 0) {
-                                hour12 = 12;
-                            }
-
-                            String time =
-                                String.format(
-                                    java.util.Locale.getDefault(),
-                                    "%02d:%02d %s",
-                                    hour12,
-                                    minute,
-                                    period);
-
-                            t.setText(
-                                "🕌  " + names[i] +
-                                "   —   " + time
+                            LinearLayout prayerCard =
+                                new LinearLayout(this);
+                            prayerCard.setOrientation(LinearLayout.VERTICAL);
+                            prayerCard.setGravity(Gravity.CENTER);
+                            prayerCard.setPadding(
+                                dp(3), dp(13), dp(3), dp(13)
                             );
 
-                        } catch (Exception e) {
-                            t.setText(names[i]);
+                            GradientDrawable prayerBg =
+                                new GradientDrawable(
+                                    GradientDrawable.Orientation.TOP_BOTTOM,
+                                    isNext
+                                        ? new int[] {
+                                            Color.rgb(27, 135, 88),
+                                            Color.rgb(8, 73, 51)
+                                        }
+                                        : (isDarkMode
+                                            ? new int[] {
+                                                Color.rgb(34, 65, 49),
+                                                Color.rgb(18, 39, 31)
+                                            }
+                                            : new int[] {
+                                                Color.rgb(255, 253, 244),
+                                                Color.rgb(239, 235, 214)
+                                            })
+                                );
+                            prayerBg.setCornerRadius(dp(17));
+                            prayerBg.setStroke(
+                                dp(isNext ? 2 : 1),
+                                gold
+                            );
+                            prayerCard.setBackground(prayerBg);
+                            prayerCard.setElevation(dp(3));
+                            prayerBackgrounds[i] = prayerBg;
+
+                            TextView prayerName = new TextView(this);
+                            prayerNameViews[i] = prayerName;
+                            prayerName.setText(
+                                (isNext ? "✦ " : "") + names[i]
+                            );
+                            prayerName.setTextColor(
+                                isNext || isDarkMode
+                                    ? Color.WHITE : Color.rgb(18, 91, 62)
+                            );
+                            prayerName.setTextSize(16);
+                            prayerName.setTypeface(
+                                Typeface.DEFAULT, Typeface.BOLD
+                            );
+                            prayerName.setGravity(Gravity.CENTER);
+                            prayerCard.addView(prayerName);
+
+                            String formattedTime = "--:--";
+
+                            try {
+                                String value = timings.getString(keys[i]);
+                                String[] parts = value.split(":");
+
+                                int h = Integer.parseInt(parts[0]);
+                                int m = Integer.parseInt(parts[1]);
+                                String period = h >= 12 ? "م" : "ص";
+                                int h12 = h % 12;
+                                if (h12 == 0) h12 = 12;
+
+                                formattedTime = String.format(
+                                    java.util.Locale.getDefault(),
+                                    "%02d:%02d %s",
+                                    h12, m, period
+                                );
+                            } catch (Exception ignored) {}
+
+                            TextView prayerTime = new TextView(this);
+                            prayerTimeViews[i] = prayerTime;
+                            prayerTime.setText(formattedTime);
+                            prayerTime.setTextColor(
+                                isNext || isDarkMode
+                                    ? Color.WHITE : Color.rgb(40, 52, 43)
+                            );
+                            prayerTime.setTextSize(15);
+                            prayerTime.setTypeface(
+                                Typeface.DEFAULT, Typeface.BOLD
+                            );
+                            prayerTime.setGravity(Gravity.CENTER);
+                            prayerTime.setPadding(0, dp(8), 0, 0);
+                            prayerCard.addView(prayerTime);
+
+                            LinearLayout.LayoutParams cardLp =
+                                new LinearLayout.LayoutParams(0, -2, 1);
+                            cardLp.setMargins(
+                                dp(3), dp(4), dp(3), dp(4)
+                            );
+                            row.addView(prayerCard, cardLp);
                         }
 
-                        t.setTextColor(Color.WHITE);
-                        t.setTextSize(20);
-                        t.setGravity(Gravity.CENTER);
-                        t.setPadding(15,20,15,20);
-
-                        t.setBackground(
-                            cardBackground(
-                                Color.rgb(15,27,31),
-                                gold,
-                                18)
-                        );
-
-                        content.addView(t);
-
-                        LinearLayout.LayoutParams lp =
-                            new LinearLayout.LayoutParams(-1,-2);
-
-                        lp.setMargins(5,5,5,5);
-                        t.setLayoutParams(lp);
+                        content.addView(row);
                     }
 
-                    TextView info =
-                        title(
-                            displayLocation +
-                            "\n🕰️ المواقيت حسب توقيت جهازك",
-                            16
-                        );
+                    // بدء العدّ بعد إنشاء جميع بطاقات الصلوات
+                    countdownHandler.post(countdownRunnable);
 
-                    info.setTextColor(Color.LTGRAY);
-                    info.setGravity(Gravity.CENTER);
-                    info.setPadding(10,18,10,10);
-                    content.addView(info);
+                    // الموقع وتوقيت الجهاز
+                    LinearLayout infoCard = new LinearLayout(this);
+                    infoCard.setOrientation(LinearLayout.VERTICAL);
+                    infoCard.setGravity(Gravity.CENTER);
+                    infoCard.setPadding(dp(10), dp(13), dp(10), dp(13));
+                    infoCard.setBackground(cardBackground(
+                        isDarkMode
+                            ? Color.rgb(25, 54, 41)
+                            : Color.rgb(235, 244, 226),
+                        gold, 17
+                    ));
 
-                    TextView note =
-                        title(
-                            "ℹ️ الشروق وقت مهم، لكنه ليس وقت أذان.",
-                            14
-                        );
+                    TextView locationView = new TextView(this);
+                    locationView.setText(displayLocation);
+                    locationView.setTextColor(
+                        isDarkMode ? Color.WHITE : Color.rgb(20, 91, 61)
+                    );
+                    locationView.setTextSize(17);
+                    locationView.setTypeface(
+                        Typeface.DEFAULT, Typeface.BOLD
+                    );
+                    locationView.setGravity(Gravity.CENTER);
+                    infoCard.addView(locationView);
 
-                    note.setTextColor(Color.GRAY);
+                    TextView deviceTimeView = new TextView(this);
+                    deviceTimeView.setText(
+                        "🕰️ المواقيت حسب توقيت جهازك"
+                    );
+                    deviceTimeView.setTextColor(mutedColor);
+                    deviceTimeView.setTextSize(13);
+                    deviceTimeView.setGravity(Gravity.CENTER);
+                    deviceTimeView.setPadding(0, dp(5), 0, 0);
+                    infoCard.addView(deviceTimeView);
+
+                    LinearLayout.LayoutParams infoLp =
+                        new LinearLayout.LayoutParams(-1, -2);
+                    infoLp.setMargins(dp(3), dp(10), dp(3), dp(8));
+                    content.addView(infoCard, infoLp);
+
+                    TextView note = new TextView(this);
+                    note.setText(
+                        "ℹ️ الشروق وقت مهم، لكنه ليس وقت أذان."
+                    );
+                    note.setTextColor(mutedColor);
+                    note.setTextSize(13);
                     note.setGravity(Gravity.CENTER);
-                    note.setPadding(10,5,10,15);
+                    note.setPadding(dp(8), dp(10), dp(8), dp(15));
                     content.addView(note);
                 });
-
             } catch (Exception e) {
                 runOnUiThread(() ->
                     loading.setText(
