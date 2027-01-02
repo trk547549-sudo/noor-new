@@ -3161,6 +3161,151 @@ LinearLayout root, content;
 
         content.addView(adhanSwitch);
 
+        // إعدادات الأذكار العائمة
+        section("🌿 الأذكار العائمة");
+
+        TextView dhikrInfo = new TextView(this);
+        dhikrInfo.setText(
+            "بطاقة ذكر تظهر فوق التطبيقات، وتُقرأ بصوت عربي ثم تختفي تلقائياً بعد 10 ثوانٍ."
+        );
+        dhikrInfo.setTextColor(Color.WHITE);
+        dhikrInfo.setTextSize(15);
+        dhikrInfo.setGravity(Gravity.RIGHT);
+        dhikrInfo.setPadding(16, 12, 16, 12);
+        content.addView(dhikrInfo);
+
+        android.widget.Switch dhikrSwitch =
+            new android.widget.Switch(this);
+        dhikrSwitch.setText("📿 تشغيل الأذكار العائمة");
+        dhikrSwitch.setTextColor(Color.WHITE);
+        dhikrSwitch.setTextSize(18);
+        dhikrSwitch.setPadding(20, 20, 20, 20);
+
+        dhikrSwitch.setChecked(
+            prefs.getBoolean("dhikr_floating_enabled", false)
+        );
+
+        dhikrSwitch.setOnCheckedChangeListener((buttonView, enabled) -> {
+            if (enabled &&
+                !android.provider.Settings.canDrawOverlays(this)) {
+
+                buttonView.setChecked(false);
+
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle("إذن الظهور فوق التطبيقات")
+                    .setMessage(
+                        "يحتاج نور الهدى إلى إذن الظهور فوق التطبيقات لعرض بطاقة الذكر."
+                    )
+                    .setPositiveButton("فتح الإعدادات", (dialog, which) -> {
+                        android.content.Intent permissionIntent =
+                            new android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getPackageName())
+                            );
+                        startActivity(permissionIntent);
+                    })
+                    .setNegativeButton("إلغاء", null)
+                    .show();
+                return;
+            }
+
+            prefs.edit()
+                .putBoolean("dhikr_floating_enabled", enabled)
+                .apply();
+
+            android.content.Intent serviceIntent =
+                new android.content.Intent(
+                    this,
+                    DhikrFloatingService.class
+                );
+
+            if (enabled) {
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+            } else {
+                stopService(serviceIntent);
+            }
+        });
+
+        content.addView(dhikrSwitch);
+
+        android.widget.Button overlayPermissionButton =
+            new android.widget.Button(this);
+        overlayPermissionButton.setText("🔐 إذن الظهور فوق التطبيقات");
+        overlayPermissionButton.setTextColor(Color.WHITE);
+        overlayPermissionButton.setBackground(
+            cardBackground(Color.rgb(15,27,31), gold, 18)
+        );
+        overlayPermissionButton.setOnClickListener(v -> {
+            if (android.provider.Settings.canDrawOverlays(this)) {
+                android.widget.Toast.makeText(
+                    this,
+                    "إذن الظهور فوق التطبيقات ممنوح بالفعل.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show();
+                return;
+            }
+
+            android.content.Intent permissionIntent =
+                new android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:" + getPackageName())
+                );
+            startActivity(permissionIntent);
+        });
+        content.addView(overlayPermissionButton);
+
+        android.widget.Button intervalButton =
+            new android.widget.Button(this);
+        intervalButton.setText("⏱ فترة التذكير: " +
+            prefs.getInt("dhikr_interval_minutes", 15) + " دقيقة");
+        intervalButton.setTextColor(Color.WHITE);
+        intervalButton.setBackground(
+            cardBackground(Color.rgb(15,27,31), gold, 18)
+        );
+
+        intervalButton.setOnClickListener(v -> {
+            String[] intervals = {
+                "5 دقائق", "10 دقائق", "15 دقيقة",
+                "20 دقيقة", "30 دقيقة", "60 دقيقة"
+            };
+            int[] values = {5, 10, 15, 20, 30, 60};
+
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("اختر فترة التذكير")
+                .setItems(intervals, (dialog, which) -> {
+                    prefs.edit()
+                        .putInt("dhikr_interval_minutes", values[which])
+                        .apply();
+
+                    if (prefs.getBoolean("dhikr_floating_enabled", false)) {
+                        android.content.Intent updateIntent =
+                            new android.content.Intent(
+                                this,
+                                DhikrFloatingService.class
+                            );
+                        updateIntent.setAction(
+                            DhikrFloatingService.ACTION_UPDATE_INTERVAL
+                        );
+
+                        if (android.os.Build.VERSION.SDK_INT >= 26) {
+                            startForegroundService(updateIntent);
+                        } else {
+                            startService(updateIntent);
+                        }
+                    }
+
+                    showSettings();
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+        });
+        content.addView(intervalButton);
+
+
         TextView about = new TextView(this);
         about.setText("ℹ️ حول نور\n\nمطور التطبيق: علاء العمراني\nala alamrany");
         about.setTextColor(Color.WHITE);
@@ -7101,6 +7246,9 @@ void showTasbeeh() {
 
         if ("qibla".equals(currentPage) && qiblaSensorManager != null)
             startQiblaSensor();
+
+        if ("settings".equals(currentPage))
+            showSettings();
     }
 
 }
