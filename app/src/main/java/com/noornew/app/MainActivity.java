@@ -376,6 +376,7 @@ LinearLayout root, content;
             )) ||
             (tab.equals("worship") && (
                 currentPage.equals("worship") ||
+                currentPage.equals("daily_wird") ||
                 currentPage.equals("adhkar") ||
                 currentPage.equals("tasbeeh") ||
                 currentPage.equals("qibla") ||
@@ -841,16 +842,13 @@ LinearLayout root, content;
             showQuran();
         });
 
-        Button adhkar = btn2(
-            "📿 الأذكار والأدعية",
-            "أذكارك وأدعيتك اليومية"
+        Button wird = btn2(
+            "🌙 وردك اليومي",
+            "أذكار الصباح والمساء والاستغفار والدعاء"
         );
-        adhkar.setOnClickListener(v -> {
-            markTodayProgress("dhikr");
-            showAdhkar();
-        });
+        wird.setOnClickListener(v -> showDailyWird());
 
-        addRow(quran, adhkar);
+        addRow(quran, wird);
 
         Button prayer = btn2(
             "🕌 مواقيت الصلاة والأذان",
@@ -879,6 +877,306 @@ LinearLayout root, content;
     }
 
 
+
+
+    void addDailyWirdCounter(
+        String keyName,
+        String heading,
+        String phrase
+    ) {
+        String today = new java.text.SimpleDateFormat(
+            "yyyy-MM-dd",
+            java.util.Locale.US
+        ).format(new java.util.Date());
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences("noor_daily_wird", MODE_PRIVATE);
+
+        String key = today + "_" + keyName;
+        long[] count = {prefs.getLong(key, 0L)};
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(20, 20, 20, 20);
+        card.setBackground(
+            cardBackground(Color.rgb(15,27,31), gold, 20)
+        );
+
+        TextView headingView = title(heading, 21);
+        headingView.setTextColor(gold);
+        headingView.setGravity(Gravity.CENTER);
+        card.addView(headingView);
+
+        TextView phraseView = title(phrase, 19);
+        phraseView.setTextColor(Color.WHITE);
+        phraseView.setGravity(Gravity.CENTER);
+        phraseView.setTextDirection(View.TEXT_DIRECTION_RTL);
+        phraseView.setPadding(8, 12, 8, 12);
+        card.addView(phraseView);
+
+        TextView countView = title("", 27);
+        countView.setTextColor(gold);
+        countView.setGravity(Gravity.CENTER);
+        countView.setPadding(8, 10, 8, 15);
+        card.addView(countView);
+
+        Runnable update = () ->
+            countView.setText("عدد مرات الذكر: " + count[0]);
+
+        Button add = btn2("＋ اضغط للتسبيح", "سجّل ذكرًا جديدًا");
+        add.setOnClickListener(v -> {
+            if (count[0] < Long.MAX_VALUE) {
+                count[0]++;
+                prefs.edit().putLong(key, count[0]).apply();
+                update.run();
+            }
+        });
+
+        card.addView(add);
+
+        LinearLayout.LayoutParams lp =
+            new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(6, 8, 6, 8);
+        card.setLayoutParams(lp);
+
+        update.run();
+        content.addView(card);
+    }
+
+
+    void addWirdTaskButton(String key, String label) {
+        boolean done = isTodayProgressDone(key);
+
+        Button task = btn2(
+            (done ? "✅ " : "◯ ") + label,
+            done ? "تم تسجيل الإنجاز لهذا اليوم" : "اضغط بعد إتمام العمل"
+        );
+
+        task.setEnabled(!done);
+        task.setAlpha(done ? 0.75f : 1f);
+
+        task.setOnClickListener(v -> {
+            markTodayProgress(key);
+            showDailyWird();
+        });
+
+        content.addView(task);
+    }
+
+
+    void showDailyWird() {
+        currentPage = "daily_wird";
+        base("🌙 وردك اليومي");
+
+        TextView hero = title(
+            "☾  وردك اليومي  ☽\n\n" +
+            "اجعل لسانك رطبًا بذكر الله\n" +
+            "خطوات بسيطة تقرّبك إلى الطمأنينة",
+            22
+        );
+        hero.setTextColor(Color.WHITE);
+        hero.setGravity(Gravity.CENTER);
+        hero.setTextDirection(View.TEXT_DIRECTION_RTL);
+        hero.setPadding(20, 26, 20, 26);
+        hero.setBackground(
+            cardBackground(Color.rgb(10,65,45), gold, 24)
+        );
+        content.addView(hero);
+
+        section("🌅 أذكار الصباح");
+
+        for (String[] item : getDhikrList("🌅 أذكار الصباح")) {
+            addDhikrCard(
+                item[0],
+                Integer.parseInt(item[1]),
+                item[2],
+                "🌅 أذكار الصباح"
+            );
+        }
+
+        section("🌙 أذكار المساء");
+
+        for (String[] item : getDhikrList("🌙 أذكار المساء")) {
+            addDhikrCard(
+                item[0],
+                Integer.parseInt(item[1]),
+                item[2],
+                "🌙 أذكار المساء"
+            );
+        }
+
+        updateDhikrSectionProgress("🌅 أذكار الصباح");
+        updateDhikrSectionProgress("🌙 أذكار المساء");
+
+        section("📿 الاستغفار والصلاة على النبي ﷺ");
+
+        addDailyWirdCounter(
+            "istighfar",
+            "🌿 الاستغفار",
+            "أستغفر الله وأتوب إليه"
+        );
+
+        addDailyWirdCounter(
+            "salah",
+            "ﷺ الصلاة على النبي",
+            "اللهم صل وسلم على نبينا محمد"
+        );
+
+        section("🤲 دعاء اليوم");
+
+        String[][] dailyDuas = getDailyDuas();
+        Calendar today = Calendar.getInstance();
+        int duaIndex =
+            (today.get(Calendar.DAY_OF_YEAR) - 1) % dailyDuas.length;
+
+        TextView duaCard = title(
+            "🤲 " + dailyDuas[duaIndex][0] +
+            "\n\n📖 " + dailyDuas[duaIndex][1],
+            20
+        );
+        duaCard.setTextColor(Color.WHITE);
+        duaCard.setGravity(Gravity.CENTER);
+        duaCard.setTextDirection(View.TEXT_DIRECTION_RTL);
+        duaCard.setPadding(20, 24, 20, 24);
+        duaCard.setBackground(
+            cardBackground(Color.rgb(15,27,31), gold, 20)
+        );
+        content.addView(duaCard);
+
+        Button copyDua = btn2(
+            "📋 نسخ دعاء اليوم",
+            "نسخ الدعاء مع الاحتفاظ بنصه"
+        );
+        copyDua.setOnClickListener(v -> {
+            android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+
+            clipboard.setPrimaryClip(
+                android.content.ClipData.newPlainText(
+                    "الدعاء اليومي",
+                    dailyDuas[duaIndex][0]
+                )
+            );
+
+            Toast.makeText(
+                this,
+                "تم نسخ الدعاء ✅",
+                Toast.LENGTH_SHORT
+            ).show();
+        });
+        content.addView(copyDua);
+
+        section("🌱 عمل صالح اليوم");
+
+        String[] goodDeeds = {
+            "برّ الوالدين والإحسان إليهما",
+            "مساعدة محتاج أو تقديم معروف",
+            "إدخال السرور على مسلم",
+            "صلة الرحم والسؤال عن الأقارب",
+            "إماطة الأذى عن الطريق",
+            "قراءة شيء نافع وتعليمه لغيرك",
+            "الدعاء بظهر الغيب للمسلمين",
+            "المحافظة على الصلاة في وقتها",
+            "الكلمة الطيبة والرفق بالناس",
+            "الصدقة ولو بشيء يسير"
+        };
+
+        int deedIndex =
+            (today.get(Calendar.DAY_OF_YEAR) - 1) % goodDeeds.length;
+
+        TextView deedCard = title(
+            "✨ عملك المقترح اليوم\n\n" + goodDeeds[deedIndex],
+            20
+        );
+        deedCard.setTextColor(Color.WHITE);
+        deedCard.setGravity(Gravity.CENTER);
+        deedCard.setTextDirection(View.TEXT_DIRECTION_RTL);
+        deedCard.setPadding(20, 24, 20, 24);
+        deedCard.setBackground(
+            cardBackground(Color.rgb(10,65,45), gold, 20)
+        );
+        content.addView(deedCard);
+
+        addWirdTaskButton("wird_good_deed", "أنجزت العمل الصالح");
+
+        section("🏆 إنجازات وردك اليومي");
+
+        boolean morningDone =
+            isTodayProgressDone("wird_morning");
+        boolean eveningDone =
+            isTodayProgressDone("wird_evening");
+        boolean deedDone =
+            isTodayProgressDone("wird_good_deed");
+
+        int completedTasks =
+            (morningDone ? 1 : 0) +
+            (eveningDone ? 1 : 0) +
+            (deedDone ? 1 : 0);
+
+        int percentage = completedTasks * 100 / 3;
+
+        LinearLayout progressCard = new LinearLayout(this);
+        progressCard.setOrientation(LinearLayout.VERTICAL);
+        progressCard.setPadding(20, 20, 20, 20);
+        progressCard.setBackground(
+            cardBackground(Color.rgb(15,27,31), gold, 20)
+        );
+
+        TextView progressTitle = title(
+            "🌟 تقدمك اليوم",
+            22
+        );
+        progressTitle.setTextColor(gold);
+        progressTitle.setGravity(Gravity.CENTER);
+        progressCard.addView(progressTitle);
+
+        TextView progressText = title(
+            completedTasks + " من 3 إنجازات مكتملة",
+            18
+        );
+        progressText.setTextColor(Color.WHITE);
+        progressText.setGravity(Gravity.CENTER);
+        progressText.setPadding(5, 12, 5, 8);
+        progressCard.addView(progressText);
+
+        android.widget.ProgressBar progressBar =
+            new android.widget.ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal
+            );
+
+        progressBar.setMax(100);
+        progressBar.setProgress(percentage);
+        progressBar.setProgressTintList(
+            android.content.res.ColorStateList.valueOf(gold)
+        );
+        progressBar.setProgressBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(
+                Color.rgb(55,65,60)
+            )
+        );
+
+        LinearLayout.LayoutParams progressParams =
+            new LinearLayout.LayoutParams(-1, dp(14));
+        progressParams.setMargins(8, 12, 8, 12);
+        progressBar.setLayoutParams(progressParams);
+        progressCard.addView(progressBar);
+
+        TextView percentageText = title(
+            percentage + "%",
+            24
+        );
+        percentageText.setTextColor(gold);
+        percentageText.setGravity(Gravity.CENTER);
+        progressCard.addView(percentageText);
+
+        content.addView(progressCard);
+
+
+    }
 
 
     String normalizeBasira(String text) {
@@ -1400,6 +1698,47 @@ LinearLayout root, content;
             .setPositiveButton("حسنًا", null)
             .show();
     }
+
+    void updateDhikrSectionProgress(String category) {
+        String progressKey = null;
+
+        if (category.contains("الصباح")) {
+            progressKey = "wird_morning";
+        } else if (category.contains("المساء")) {
+            progressKey = "wird_evening";
+        } else {
+            return;
+        }
+
+        String[][] adhkar = getDhikrList(category);
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences("noor_dhikr_progress", MODE_PRIVATE);
+
+        boolean allCompleted = true;
+
+        for (String[] item : adhkar) {
+            int target = Integer.parseInt(item[1]);
+            String key = "count_" + category + "_" + item[0];
+            int count = prefs.getInt(key, 0);
+
+            if (count < target) {
+                allCompleted = false;
+                break;
+            }
+        }
+
+        String today = new java.text.SimpleDateFormat(
+            "yyyy-MM-dd",
+            java.util.Locale.US
+        ).format(new java.util.Date());
+
+        getSharedPreferences("noor_daily_progress", MODE_PRIVATE)
+            .edit()
+            .putBoolean(today + "_" + progressKey, allCompleted)
+            .apply();
+    }
+
 
     void markTodayProgress(String item) {
         String today = new java.text.SimpleDateFormat(
@@ -2894,6 +3233,11 @@ LinearLayout root, content;
             return;
         }
 
+        if ("daily_wird".equals(currentPage)) {
+            showHome();
+            return;
+        }
+
         // الصفحات الفرعية
         if ("islamic_topic".equals(currentPage)) {
             showIslamicTopics();
@@ -4178,15 +4522,9 @@ LinearLayout root, content;
         showPage.run();
     }
 
-    void showDailyDua() {
-        currentPage = "daily_dua";
-        base("🤲 الدعاء اليومي");
+    String[][] getDailyDuas() {
+        return new String[][] {
 
-        TextView intro = title("🌙 دعاء اليوم", 24);
-        intro.setGravity(Gravity.CENTER);
-        content.addView(intro);
-
-        final String[][] duas = {
             {"اللهم إنك عفو تحب العفو فاعف عني.", "دعاء جامع للعفو والمغفرة"},
             {"ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.", "سورة البقرة: 201"},
             {"رب اشرح لي صدري ويسر لي أمري.", "سورة طه: 25-26"},
@@ -4213,7 +4551,18 @@ LinearLayout root, content;
             {"اللهم بارك لنا فيما رزقتنا وقنا عذاب النار.", "دعاء مأثور"},
             {"اللهم اهدني وسددني.", "دعاء مأثور"},
             {"اللهم ارزقني قلبًا مطمئنًا ولسانًا ذاكرًا وعملًا صالحًا.", "دعاء مأثور"}
-        };
+                };
+    }
+
+    void showDailyDua() {
+        currentPage = "daily_dua";
+        base("🤲 الدعاء اليومي");
+
+        TextView intro = title("🌙 دعاء اليوم", 24);
+        intro.setGravity(Gravity.CENTER);
+        content.addView(intro);
+
+        String[][] duas = getDailyDuas();
 
         Calendar cal = Calendar.getInstance();
         int index = (cal.get(Calendar.DAY_OF_YEAR) - 1) % duas.length;
@@ -4686,12 +5035,60 @@ LinearLayout root, content;
         };
     }
 
+    void resetDailyDhikrIfNeeded(String category) {
+        if (!category.contains("الصباح") &&
+            !category.contains("المساء")) {
+            return;
+        }
+
+        android.content.SharedPreferences prefs =
+            getSharedPreferences("noor_dhikr_progress", MODE_PRIVATE);
+
+        String today = new java.text.SimpleDateFormat(
+            "yyyy-MM-dd",
+            java.util.Locale.US
+        ).format(new java.util.Date());
+
+        String dateKey = "last_reset_" + category;
+
+        if (today.equals(prefs.getString(dateKey, ""))) {
+            return;
+        }
+
+        String prefix = "count_" + category + "_";
+
+        android.content.SharedPreferences.Editor editor =
+            prefs.edit();
+
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(prefix)) {
+                editor.remove(key);
+            }
+        }
+
+        editor.putString(dateKey, today);
+        editor.apply();
+    }
+
+
     void addDhikrCard(
         String dhikr,
         int target,
         String source,
         String category
     ) {
+        addDhikrCard(dhikr, target, source, category, content);
+    }
+
+    void addDhikrCard(
+        String dhikr,
+        int target,
+        String source,
+        String category,
+        LinearLayout targetContainer
+    ) {
+
+        resetDailyDhikrIfNeeded(category);
 
         android.content.SharedPreferences prefs =
             getSharedPreferences(
@@ -4818,6 +5215,7 @@ LinearLayout root, content;
                     .apply();
 
                 updateCounter.run();
+                updateDhikrSectionProgress(category);
             }
         });
 
@@ -4830,6 +5228,7 @@ LinearLayout root, content;
                 .apply();
 
             updateCounter.run();
+            updateDhikrSectionProgress(category);
         });
 
         box.addView(text);
@@ -4848,7 +5247,7 @@ LinearLayout root, content;
         lp.setMargins(6,7,6,7);
         box.setLayoutParams(lp);
 
-        content.addView(box);
+        targetContainer.addView(box);
     }
 
     void showHadith() {
